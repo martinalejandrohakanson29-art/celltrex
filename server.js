@@ -674,6 +674,281 @@ app.delete('/api/improvements/:id', async (req, res) => {
   }
 });
 
+// ==========================================
+// CONTROL DE ACCESO Y USUARIOS (AUTH & RBAC)
+// ==========================================
+const USERS_FALLBACK_FILE = path.join(__dirname, 'users.json');
+
+function getFallbackUsers() {
+  if (fs.existsSync(USERS_FALLBACK_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(USERS_FALLBACK_FILE, 'utf8'));
+    } catch(e) {}
+  }
+  const defaultUsers = [
+    {
+      id: 'u_admin_default',
+      name: 'Administración Celltrex',
+      email: 'administracion@celltrex.com',
+      password: 'celltrex2026',
+      role: 'admin',
+      allowed_boards: ['*'],
+      is_active: true,
+      created_at: new Date().toISOString()
+    }
+  ];
+  fs.writeFileSync(USERS_FALLBACK_FILE, JSON.stringify(defaultUsers, null, 2), 'utf8');
+  return defaultUsers;
+}
+
+function saveFallbackUsers(users) {
+  fs.writeFileSync(USERS_FALLBACK_FILE, JSON.stringify(users, null, 2), 'utf8');
+}
+
+// 1. Iniciar sesión / Login
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ success: false, error: 'Email y contraseña requeridos' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPass = String(password).trim();
+
+  if (!db.isConnected) {
+    const users = getFallbackUsers();
+    const user = users.find(u => u.email.toLowerCase() === cleanEmail);
+    if (!user || user.password !== cleanPass) {
+      return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
+    }
+    if (user.is_active === false) {
+      return res.status(403).json({ success: false, error: 'Usuario deshabilitado. Contacte a la administración.' });
+    }
+    const safeUser = { ...user };
+    delete safeUser.password;
+    return res.json({ success: true, source: 'standalone', user: safeUser });
+  }
+
+  try {
+    const r = await db.query(
+      `SELECT id, name, email, password_hash, role, allowed_boards, is_active, created_at
+       FROM users WHERE LOWER(email) = LOWER($1)`,
+      [cleanEmail]
+    );
+
+    if (r.rows.length === 0) {
+      return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
+    }
+
+    const u = r.rows[0];
+    if (u.password_hash !== cleanPass) {
+      return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
+    }
+
+    if (!u.is_active) {
+      return res.status(403).json({ success: false, error: 'Usuario deshabilitado. Contacte a la administración.' });
+    }
+
+    const safeUser = {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      allowed_boards: typeof u.allowed_boards === 'string' ? JSON.parse(u.allowed_boards) : (u.allowed_boards || ['*']),
+      is_active: u.is_active,
+      created_at: u.created_at
+    };
+
+    res.json({ success: true, source: 'postgresql', user: safeUser });
+  } catch (err) {
+    console.error('Error en /api/auth/login:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 2. Obtener lista de usuarios
+app.get('/api/users', async (req, res) => {
+  if (!db.isConnected) {
+    const users = getFallbackUsers();
+    const safeUsers = users.map(u => {
+      const copy = { ...u };
+      delete copy.password;
+      return copy;
+    });
+    return res.json({ success: true, source: 'standalone', data: safeUsers });
+  }
+
+  try {
+    const r = await db.query(
+      `SELECT id, name, email, role, allowed_boards, is_active, created_at, updated_at
+       FROM users ORDER BY created_at ASC`
+    );
+    const users = r.rows.map(u => ({
+      ...u,
+      allowed_boards: typeof u.allowed_boards === 'string' ? JSON.parse(u.allowed_boards) : (u.allowed_boards || ['*'])
+    }));
+    res.json({ success: true, source: 'postgresql', data: users });
+  } catch (err) {
+    console.error('Error en GET /api/users:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 3. Crear usuario
+app.post('/api/users', async (req, res) => {
+  const { name, email, password, role, allowed_boards, is_active } = req.body;
+  if (!name || !email || !password) {
+    return res.status(400).json({ success: false, error: 'Nombre, email y contraseña son obligatorios' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPass = String(password).trim();
+  const userRole = role || 'operator';
+  const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
+  const activeState = is_active !== false;
+
+  if (!db.isConnected) {
+    const users = getFallbackUsers();
+    if (users.some(u => u.email.toLowerCase() === cleanEmail)) {
+      return res.status(400).json({ success: false, error: 'Ya existe un usuario registrado con este correo' });
+    }
+    const newUser = {
+      id: 'u_' + Date.now(),
+      name: name.trim(),
+      email: cleanEmail,
+      password: cleanPass,
+      role: userRole,
+      allowed_boards: boardsList,
+      is_active: activeState,
+      created_at: new Date().toISOString()
+    };
+    users.push(newUser);
+    saveFallbackUsers(users);
+    const safe = { ...newUser };
+    delete safe.password;
+    return res.json({ success: true, source: 'standalone', data: safe });
+  }
+
+  try {
+    const exists = await db.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
+    if (exists.rows.length > 0) {
+      return res.status(400).json({ success: false, error: 'Ya existe un usuario registrado con este correo' });
+    }
+
+    const r = await db.query(
+      `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, name, email, role, allowed_boards, is_active, created_at`,
+      [name.trim(), cleanEmail, cleanPass, userRole, JSON.stringify(boardsList), activeState]
+    );
+
+    const created = r.rows[0];
+    created.allowed_boards = typeof created.allowed_boards === 'string' ? JSON.parse(created.allowed_boards) : created.allowed_boards;
+    res.json({ success: true, source: 'postgresql', data: created });
+  } catch (err) {
+    console.error('Error en POST /api/users:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 4. Actualizar usuario
+app.put('/api/users/:id', async (req, res) => {
+  const { id } = req.params;
+  const { name, email, password, role, allowed_boards, is_active } = req.body;
+
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
+  const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
+
+  if (!db.isConnected) {
+    let users = getFallbackUsers();
+    const idx = users.findIndex(u => u.id === id);
+    if (idx === -1) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+
+    if (name) users[idx].name = name.trim();
+    if (cleanEmail) users[idx].email = cleanEmail;
+    if (password && String(password).trim()) users[idx].password = String(password).trim();
+    if (role) users[idx].role = role;
+    if (allowed_boards !== undefined) users[idx].allowed_boards = boardsList;
+    if (is_active !== undefined) users[idx].is_active = !!is_active;
+
+    saveFallbackUsers(users);
+    const safe = { ...users[idx] };
+    delete safe.password;
+    return res.json({ success: true, source: 'standalone', data: safe });
+  }
+
+  try {
+    if (password && String(password).trim()) {
+      const r = await db.query(
+        `UPDATE users
+         SET name = COALESCE($1, name),
+             email = COALESCE($2, email),
+             password_hash = $3,
+             role = COALESCE($4, role),
+             allowed_boards = COALESCE($5, allowed_boards),
+             is_active = COALESCE($6, is_active),
+             updated_at = NOW()
+         WHERE id = $7
+         RETURNING id, name, email, role, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, String(password).trim(), role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id]
+      );
+      if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+      const updated = r.rows[0];
+      updated.allowed_boards = typeof updated.allowed_boards === 'string' ? JSON.parse(updated.allowed_boards) : updated.allowed_boards;
+      return res.json({ success: true, source: 'postgresql', data: updated });
+    } else {
+      const r = await db.query(
+        `UPDATE users
+         SET name = COALESCE($1, name),
+             email = COALESCE($2, email),
+             role = COALESCE($3, role),
+             allowed_boards = COALESCE($4, allowed_boards),
+             is_active = COALESCE($5, is_active),
+             updated_at = NOW()
+         WHERE id = $6
+         RETURNING id, name, email, role, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id]
+      );
+      if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+      const updated = r.rows[0];
+      updated.allowed_boards = typeof updated.allowed_boards === 'string' ? JSON.parse(updated.allowed_boards) : updated.allowed_boards;
+      return res.json({ success: true, source: 'postgresql', data: updated });
+    }
+  } catch (err) {
+    console.error('Error en PUT /api/users/:id:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 5. Eliminar usuario
+app.delete('/api/users/:id', async (req, res) => {
+  const { id } = req.params;
+
+  if (!db.isConnected) {
+    let users = getFallbackUsers();
+    const u = users.find(x => x.id === id);
+    if (u && u.email === 'administracion@celltrex.com') {
+      return res.status(400).json({ success: false, error: 'No se puede eliminar el usuario administrador principal' });
+    }
+    users = users.filter(x => x.id !== id);
+    saveFallbackUsers(users);
+    return res.json({ success: true, source: 'standalone' });
+  }
+
+  try {
+    const check = await db.query('SELECT email FROM users WHERE id = $1', [id]);
+    if (check.rows.length > 0 && check.rows[0].email === 'administracion@celltrex.com') {
+      return res.status(400).json({ success: false, error: 'No se puede eliminar el usuario administrador principal' });
+    }
+
+    await db.query('DELETE FROM users WHERE id = $1', [id]);
+    res.json({ success: true, source: 'postgresql' });
+  } catch (err) {
+    console.error('Error en DELETE /api/users/:id:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Iniciar servidor
 app.listen(PORT, async () => {
   console.log(`\n🚀 Servidor Celltrex S.A. en ejecución en: http://localhost:${PORT}`);

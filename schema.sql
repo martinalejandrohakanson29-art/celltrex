@@ -164,4 +164,23 @@ CREATE TRIGGER set_timestamp_improvements
 BEFORE UPDATE ON improvements
 FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
 
+-- 11. Usuarios y Permisos de Acceso (Users)
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(50) NOT NULL DEFAULT 'operator', -- 'admin', 'operator', 'viewer'
+    allowed_boards JSONB DEFAULT '["*"]'::jsonb, -- Array de IDs de tableros o ["*"] para acceso total
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS set_timestamp_users ON users;
+CREATE TRIGGER set_timestamp_users
+BEFORE UPDATE ON users
+FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
+
+
 

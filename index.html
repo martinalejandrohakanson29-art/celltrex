@@ -2014,6 +2014,95 @@
     }
 
     /* ==========================================
+       USER ADMIN & PERMISSIONS STYLES
+    ========================================== */
+    .user-admin-table th {
+      background: #F8FAFC;
+    }
+    .user-admin-table td {
+      padding: 12px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: middle;
+    }
+    .user-admin-table tr:hover td {
+      background: #F8FAFC;
+    }
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .role-badge.admin {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+    }
+    .role-badge.operator {
+      background: #F0FDF4;
+      color: #15803D;
+      border: 1px solid #BBF7D0;
+    }
+    .role-badge.viewer {
+      background: #F8FAFC;
+      color: #475569;
+      border: 1px solid #CBD5E1;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .status-badge.active {
+      background: #CCFBF1;
+      color: #0F766E;
+    }
+    .status-badge.inactive {
+      background: #F1F5F9;
+      color: #64748B;
+    }
+    .board-tag-pill {
+      display: inline-block;
+      background: #E2E8F0;
+      color: #334155;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin: 2px;
+      white-space: nowrap;
+    }
+
+    /* Restricciones para el rol Solo Lectura (Viewer) */
+    body.role-viewer #btnOpenNewCard,
+    body.role-viewer #btnNewCardBoardHead,
+    body.role-viewer .btn-col-add,
+    body.role-viewer #btnToggleEditCard,
+    body.role-viewer #btnFooterEditCard,
+    body.role-viewer #btnDeleteDetailCard,
+    body.role-viewer #btnOpenConfigFields,
+    body.role-viewer #btnDeleteCustomBoard,
+    body.role-viewer .board-add-tile,
+    body.role-viewer .nav-item-create-board,
+    body.role-viewer #btnQuickNewBoard,
+    body.role-viewer #btnDrawerNewBoard,
+    body.role-viewer #btnDrawerNewBoardBig {
+      display: none !important;
+    }
+    body.role-viewer .kanban-card {
+      cursor: pointer;
+    }
+
+    /* ==========================================
        CELLTREX LOGIN SCREEN
     ========================================== */
     #celltrexLoginScreen {
@@ -2479,7 +2568,7 @@
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
             </span>
-            <input type="text" id="loginEmail" class="login-input" placeholder="admin@celltrex.com.ar" required autocomplete="username" />
+            <input type="text" id="loginEmail" class="login-input" placeholder="administracion@celltrex.com" required autocomplete="username" />
           </div>
         </div>
 
@@ -2516,6 +2605,11 @@
             <polyline points="12 5 19 12 12 19"></polyline>
           </svg>
         </button>
+
+        <div style="margin-top:16px; text-align:center; font-size:0.75rem; color:#94A3B8; background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+          👑 Administrador por defecto: <strong style="color:#38BDF8;">administracion@celltrex.com</strong><br/>
+          <span style="color:#64748B;">Clave: <strong style="color:#E2E8F0;">celltrex2026</strong></span>
+        </div>
       </form>
     </div>
   </div>
@@ -2558,6 +2652,10 @@
 
         <button class="btn btn-outline" id="btnOpenArchModal" style="display:none;">
           ⚙️ VPS & Postgres
+        </button>
+
+        <button class="btn btn-outline" id="btnOpenUserAdminModal" style="display:none; gap:6px; font-weight:700; border-color:var(--primary); color:var(--primary); font-size:0.8rem; padding:6px 12px;" title="Configurar usuarios y permisos">
+          👥 Usuarios y Permisos
         </button>
 
         
@@ -2621,6 +2719,9 @@
     </div>
 
     <div class="drawer-foot" style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" class="btn" id="btnDrawerUserAdmin" style="display:none; width:100%; justify-content:center; gap:8px; font-size:0.82rem; font-weight:700; background:#0E4D5D; color:#FFFFFF; border:none; padding:9px 12px; border-radius:8px; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <span>👥</span> Administrar Usuarios y Permisos
+      </button>
       <button type="button" class="btn" id="btnOpenExportDrawer" style="width:100%; justify-content:center; gap:8px; font-size:0.82rem; font-weight:700; background:var(--accent); color:#FFFFFF; border:none; padding:9px 12px; border-radius:8px; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
         <span>📊</span> Centro de Exportación de Datos
       </button>
@@ -3278,6 +3379,142 @@ CREATE TABLE card_attachments (
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: GESTIÓN Y ADMINISTRACIÓN DE USUARIOS Y PERMISOS
+  ======================================================== -->
+  <div class="modal-overlay" id="modalUserAdmin">
+    <div class="modal-dialog" style="max-width: 940px; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="flex-shrink: 0;">
+        <div>
+          <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+            <span>👥</span> Administración de Usuarios y Permisos
+          </div>
+          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">
+            Configura roles y asigna a qué tableros operativos tiene acceso cada usuario.
+          </div>
+        </div>
+        <button class="modal-close" id="btnCloseUserAdminModal">&times;</button>
+      </div>
+
+      <div class="modal-body" style="overflow-y:auto; flex:1; padding:20px;">
+        <!-- VISTA 1: LISTADO DE USUARIOS -->
+        <div id="userAdminListView">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:0.88rem; font-weight:800; color:var(--primary);">
+              Usuarios Registrados (<span id="lblUserAdminCount">0</span>)
+            </div>
+            <button type="button" class="btn btn-accent" id="btnUserAdminNewUser" style="gap:6px; font-weight:700; font-size:0.82rem;">
+              <span>➕</span> Nuevo Usuario
+            </button>
+          </div>
+
+          <div id="userAdminTableContainer" style="overflow-x:auto;">
+            <table class="user-admin-table" style="width:100%; border-collapse:collapse; font-size:0.83rem;">
+              <thead>
+                <tr style="border-bottom:2px solid #E2E8F0; text-align:left; color:#64748B; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">
+                  <th style="padding:10px 12px;">Usuario</th>
+                  <th style="padding:10px 12px;">Rol / Nivel</th>
+                  <th style="padding:10px 12px;">Tableros Autorizados</th>
+                  <th style="padding:10px 12px;">Estado</th>
+                  <th style="padding:10px 12px; text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="userAdminTableBody">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VISTA 2: FORMULARIO CREAR / EDITAR USUARIO -->
+        <div id="userAdminFormView" style="display:none;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid #E2E8F0;">
+            <h3 id="userAdminFormTitle" style="font-size:1.05rem; font-weight:800; color:var(--primary); margin:0;">
+              ➕ Nuevo Usuario
+            </h3>
+            <button type="button" class="btn btn-outline" id="btnUserAdminCancelForm" style="font-size:0.78rem;">
+              ← Volver al Listado
+            </button>
+          </div>
+
+          <form id="formUserAdmin" onsubmit="event.preventDefault(); saveUserAdmin();">
+            <input type="hidden" id="userFormId" value="" />
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
+                  Nombre Completo *
+                </label>
+                <input type="text" id="userFormName" required class="input-text" placeholder="Ej: Juan Pérez" style="width:100%;" />
+              </div>
+
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
+                  Correo Electrónico (Login) *
+                </label>
+                <input type="email" id="userFormEmail" required class="input-text" placeholder="usuario@celltrex.com" style="width:100%;" />
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
+                  Contraseña <span id="userFormPasswordHint" style="font-weight:400; color:#64748B;">*</span>
+                </label>
+                <input type="password" id="userFormPassword" class="input-text" placeholder="••••••••" style="width:100%;" />
+                <div style="font-size:0.7rem; color:#64748B; margin-top:2px;" id="userFormPasswordHelp">
+                  Mínimo 4 caracteres.
+                </div>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
+                  Rol y Nivel de Acceso *
+                </label>
+                <select id="userFormRole" class="input-text" style="width:100%;" onchange="handleUserRoleChange()">
+                  <option value="operator">Operador (Crear, editar y mover tarjetas en tableros permitidos)</option>
+                  <option value="admin">Administrador (Acceso total al sistema y administración de usuarios)</option>
+                  <option value="viewer">Solo Lectura (Visualizar y exportar datos, sin editar)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- SELECCIÓN DE TABLEROS PERMITIDOS -->
+            <div id="userFormBoardsSection" style="margin-bottom:18px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <label style="font-size:0.82rem; font-weight:800; color:var(--primary); margin:0;">
+                  Tableros Autorizados
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                  <input type="checkbox" id="userFormAllBoards" onchange="toggleAllBoardsUserSelection(this.checked)" style="accent-color:var(--accent);" />
+                  <span>Dar acceso a todos los tableros</span>
+                </label>
+              </div>
+              <div id="userFormBoardsCheckboxes" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:8px;">
+                <!-- Checkboxes injected via JS -->
+              </div>
+            </div>
+
+            <!-- ESTADO ACTIVO / INACTIVO -->
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+              <input type="checkbox" id="userFormActive" checked style="width:18px; height:18px; accent-color:#0D9488;" />
+              <label for="userFormActive" style="font-size:0.83rem; font-weight:700; color:var(--text-main); cursor:pointer;">
+                Usuario Activo (Habilitado para ingresar al sistema)
+              </label>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid #E2E8F0;">
+              <button type="button" class="btn btn-outline" id="btnCancelUserForm" onclick="showUserAdminList()">Cancelar</button>
+              <button type="submit" class="btn btn-accent" id="btnSaveUserForm" style="gap:6px; font-weight:700;">
+                <span>💾</span> Guardar Usuario
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -4371,25 +4608,31 @@ CREATE TABLE card_attachments (
     }
 
     function setView(boardId) {
+      const user = getCurrentUser();
+      if (boardId !== 'dashboard' && !isUserAllowedToBoard(boardId, user)) {
+        showToast('⚠️ No tienes permisos asignados para acceder a este tablero.');
+        boardId = 'dashboard';
+      }
+
       currentBoardId = boardId;
       const vDash = document.getElementById('viewDashboard');
       const vBoard = document.getElementById('viewBoard');
       const sel = document.getElementById('headerBoardSelect');
 
-      sel.value = boardId;
+      if (sel) sel.value = boardId;
 
       document.querySelectorAll('.nav-item').forEach(el => {
         el.classList.toggle('active', el.dataset.boardId === boardId);
       });
 
       if (boardId === 'dashboard') {
-        vDash.style.display = 'block';
-        vBoard.style.display = 'none';
+        if (vDash) vDash.style.display = 'block';
+        if (vBoard) vBoard.style.display = 'none';
         renderDashboard();
         renderImprovements();
       } else {
-        vDash.style.display = 'none';
-        vBoard.style.display = 'flex';
+        if (vDash) vDash.style.display = 'none';
+        if (vBoard) vBoard.style.display = 'flex';
         renderBoard(boardId);
       }
 
@@ -4409,9 +4652,13 @@ CREATE TABLE card_attachments (
 
     function renderDashboard() {
       const grid = document.getElementById('dashboardBoardsGrid');
+      if (!grid) return;
       grid.innerHTML = '';
 
-      boards.forEach(b => {
+      const user = getCurrentUser();
+      const visibleBoards = boards.filter(b => isUserAllowedToBoard(b.id, user));
+
+      visibleBoards.forEach(b => {
         const tile = document.createElement('div');
         tile.className = 'board-card-tile';
         tile.onclick = () => setView(b.id);
@@ -4443,21 +4690,23 @@ CREATE TABLE card_attachments (
         grid.appendChild(tile);
       });
 
-      // Tarjeta para crear nuevo tablero en Dashboard
-      const addTile = document.createElement('div');
-      addTile.className = 'board-card-tile board-add-tile';
-      addTile.onclick = openModalNewBoard;
-      addTile.innerHTML = `
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; height:100%; padding:24px 12px; gap:8px;">
-          <div style="font-size:2.2rem; line-height:1; color:var(--accent);">➕</div>
-          <h3 style="font-size:1.05rem; font-weight:800; color:var(--primary); margin:0;">Crear Nuevo Tablero</h3>
-          <p style="font-size:0.78rem; color:var(--text-muted); margin:0; line-height:1.4;">Crea un nuevo espacio de trabajo con columnas y reglas operativas a medida.</p>
-          <span class="btn btn-outline" style="font-size:0.75rem; padding:4px 12px; margin-top:8px; pointer-events:none;">
-            + Nuevo Tablero
-          </span>
-        </div>
-      `;
-      grid.appendChild(addTile);
+      // Tarjeta para crear nuevo tablero en Dashboard (oculta para solo lectura)
+      if (!isViewer(user)) {
+        const addTile = document.createElement('div');
+        addTile.className = 'board-card-tile board-add-tile';
+        addTile.onclick = openModalNewBoard;
+        addTile.innerHTML = `
+          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; height:100%; padding:24px 12px; gap:8px;">
+            <div style="font-size:2.2rem; line-height:1; color:var(--accent);">➕</div>
+            <h3 style="font-size:1.05rem; font-weight:800; color:var(--primary); margin:0;">Crear Nuevo Tablero</h3>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin:0; line-height:1.4;">Crea un nuevo espacio de trabajo con columnas y reglas operativas a medida.</p>
+            <span class="btn btn-outline" style="font-size:0.75rem; padding:4px 12px; margin-top:8px; pointer-events:none;">
+              + Nuevo Tablero
+            </span>
+          </div>
+        `;
+        grid.appendChild(addTile);
+      }
 
       updateOverallStats();
     }
@@ -4470,6 +4719,10 @@ CREATE TABLE card_attachments (
     };
 
     function openModalNewBoard() {
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para crear tableros en modo Solo Lectura.');
+        return;
+      }
       document.getElementById('inpNewBoardName').value = '';
       document.getElementById('selNewBoardEmoji').value = '📋';
       document.getElementById('selNewBoardTemplate').value = 'standard';
@@ -4492,6 +4745,10 @@ CREATE TABLE card_attachments (
     }
 
     function submitCreateBoard() {
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para crear tableros en modo Solo Lectura.');
+        return;
+      }
       const name = document.getElementById('inpNewBoardName').value.trim();
       if (!name) {
         alert('Por favor, ingresa el nombre para el nuevo tablero.');
@@ -4550,6 +4807,15 @@ CREATE TABLE card_attachments (
       };
 
       boards.push(newBoard);
+
+      // Si el usuario actual tiene lista restringida, agregarle el tablero creado
+      const user = getCurrentUser();
+      if (user && user.role !== 'admin' && Array.isArray(user.allowed_boards) && !user.allowed_boards.includes('*')) {
+        user.allowed_boards.push(newBoardId);
+        if (localStorage.getItem(AUTH_STORAGE_KEY)) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        if (sessionStorage.getItem(AUTH_STORAGE_KEY)) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+      }
+
       saveData();
       closeModalNewBoard();
       populateBoardNavSelectors();
@@ -4558,6 +4824,10 @@ CREATE TABLE card_attachments (
     }
 
     function deleteBoard(boardId) {
+      if (!isAdmin()) {
+        showToast('⚠️ Solo los administradores tienen permiso para eliminar tableros.');
+        return;
+      }
       const board = boards.find(b => b.id === boardId);
       if (!board) return;
       if (!confirm(`¿Estás seguro de que deseas eliminar el tablero "${board.name}" y sus ${board.cards.length} tarjetas?`)) return;
@@ -4574,6 +4844,9 @@ CREATE TABLE card_attachments (
       const drawerList = document.getElementById('drawerBoardsList');
       if (!selH || !drawerList) return;
 
+      const user = getCurrentUser();
+      const isReadonly = isViewer(user);
+
       selH.innerHTML = '';
       drawerList.innerHTML = '';
 
@@ -4587,7 +4860,9 @@ CREATE TABLE card_attachments (
       const optGroup = document.createElement('optgroup');
       optGroup.label = '── Tableros Operativos ──';
 
-      boards.forEach(b => {
+      const visibleBoards = boards.filter(b => isUserAllowedToBoard(b.id, user));
+
+      visibleBoards.forEach(b => {
         const icon = b.emoji || getEmoji(b.name);
         const opt = document.createElement('option');
         opt.value = b.id;
@@ -4605,27 +4880,31 @@ CREATE TABLE card_attachments (
         drawerList.appendChild(li);
       });
 
-      // Opción de crear nuevo tablero como ítem del menú hamburguesa
-      const liCreate = document.createElement('li');
-      liCreate.className = 'nav-item nav-item-create-board';
-      liCreate.innerHTML = `
-        <span style="color:var(--accent); font-weight:700;">➕ Crear Nuevo Tablero...</span>
-      `;
-      liCreate.onclick = () => {
-        closeDrawer();
-        openModalNewBoard();
-      };
-      drawerList.appendChild(liCreate);
+      // Opción de crear nuevo tablero como ítem del menú hamburguesa (solo si no es viewer)
+      if (!isReadonly) {
+        const liCreate = document.createElement('li');
+        liCreate.className = 'nav-item nav-item-create-board';
+        liCreate.innerHTML = `
+          <span style="color:var(--accent); font-weight:700;">➕ Crear Nuevo Tablero...</span>
+        `;
+        liCreate.onclick = () => {
+          closeDrawer();
+          openModalNewBoard();
+        };
+        drawerList.appendChild(liCreate);
+      }
 
       selH.appendChild(optGroup);
 
-      // 3. Action option to create new board from dropdown
-      const optCreate = document.createElement('option');
-      optCreate.value = '__NEW_BOARD__';
-      optCreate.innerText = '➕ Crear Nuevo Tablero...';
-      optCreate.style.fontWeight = 'bold';
-      optCreate.style.color = '#00A8B5';
-      selH.appendChild(optCreate);
+      // 3. Action option to create new board from dropdown (solo si no es viewer)
+      if (!isReadonly) {
+        const optCreate = document.createElement('option');
+        optCreate.value = '__NEW_BOARD__';
+        optCreate.innerText = '➕ Crear Nuevo Tablero...';
+        optCreate.style.fontWeight = 'bold';
+        optCreate.style.color = '#00A8B5';
+        selH.appendChild(optCreate);
+      }
 
       selH.value = currentBoardId;
     }
@@ -4639,7 +4918,7 @@ CREATE TABLE card_attachments (
 
       const btnDelCustom = document.getElementById('btnDeleteCustomBoard');
       if (btnDelCustom) {
-        if (board.isCustom) {
+        if (board.isCustom && isAdmin()) {
           btnDelCustom.style.display = 'inline-flex';
           btnDelCustom.onclick = () => deleteBoard(board.id);
         } else {
@@ -5175,6 +5454,10 @@ CREATE TABLE card_attachments (
     window.adjustEditStayNights = adjustEditStayNights;
 
     function toggleCardPayment(cardId, boardId, explicitState = null, fromDetail = false) {
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para modificar el estado de pago en modo Solo Lectura.');
+        return;
+      }
       const board = boards.find(b => b.id === boardId);
       if (!board) return;
       const card = board.cards.find(c => c.id === cardId);
@@ -5203,6 +5486,10 @@ CREATE TABLE card_attachments (
     }
 
     function toggleTranchePayment(cardId, boardId, trancheId, isPaid) {
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para modificar pagos en modo Solo Lectura.');
+        return;
+      }
       const board = boards.find(b => b.id === boardId);
       if (!board) return;
       const card = board.cards.find(c => c.id === cardId);
@@ -5230,6 +5517,7 @@ CREATE TABLE card_attachments (
     window.toggleTranchePayment = toggleTranchePayment;
 
     function setupDragAndDrop(container, listId, boardId) {
+      if (isViewer()) return;
       container.ondragover = (e) => {
         e.preventDefault();
         container.classList.add('drag-over');
@@ -5279,53 +5567,27 @@ CREATE TABLE card_attachments (
     }
 
     const EXPORT_COLUMNS_DEF = [
-      // Grupo 1: Identificación y Estados
+      // 1. Tablero
       { id: 'board', label: 'Tablero', default: true, group: 'Identificación y Estados',
         getter: (c, b) => b.name },
+
+      // 2. Fecha de Ejecución de Pago
+      { id: 'fechaEjecucionPago', label: 'Fecha de Ejecución de Pago', default: true, group: 'Plazos y Fechas',
+        getter: (c) => c.fecha_ejecucion_pago || (c.customFields && (c.customFields.fecha_ejecucion_pago || c.customFields['Fecha de Ejecución de Pago'])) || '' },
+
+      // 3. Columna / Estado
       { id: 'list', label: 'Columna / Estado', default: true, group: 'Identificación y Estados',
         getter: (c, b, l) => l ? l.name : 'Sin columna' },
-      { id: 'id', label: 'ID Único de Tarjeta', default: false, group: 'Identificación y Estados',
-        getter: (c) => c.id },
+
+      // 4. Título / Asunto
       { id: 'title', label: 'Título / Asunto', default: true, group: 'Identificación y Estados',
         getter: (c) => c.name },
-      { id: 'isPaid', label: 'Estado de Pago (PAGADO / PENDIENTE)', default: true, group: 'Identificación y Estados',
-        getter: (c) => c.isPaid ? 'PAGADO' : 'PENDIENTE' },
-      { id: 'createdAt', label: 'Fecha de Creación', default: false, group: 'Identificación y Estados',
-        getter: (c) => c.createdAt ? String(c.createdAt).split('T')[0] : '' },
-      { id: 'updatedAt', label: 'Última Actualización', default: false, group: 'Identificación y Estados',
-        getter: (c) => c.updatedAt ? String(c.updatedAt).split('T')[0] : '' },
 
-      // Grupo 2: Clasificación y Asignaciones Operativas
-      { id: 'tipo_tarea', label: 'Tipo de Tarea (Transporte: Directa, Inversa, Despacho, Grúa)', default: true, group: 'Clasificación y Operación',
-        getter: (c) => c.tipo_tarea || (c.customFields && (c.customFields.tipo_tarea || c.customFields['Tipo de Tarea'] || c.customFields['tipo_tarea_transporte'])) || '' },
-      { id: 'labels', label: 'Recursos / Proveedor / Cuadrillas (Etiquetas)', default: true, group: 'Clasificación y Operación',
-        getter: (c) => (c.labels || []).map(lbl => lbl.name).join(' | ') },
+      // 5. Sitios / Localidad / Origen-Destino
       { id: 'sitios', label: 'Sitios / Localidad / Origen-Destino', default: true, group: 'Clasificación y Operación',
         getter: (c) => (c.sitios || []).map(st => st.name).join(' | ') },
-      { id: 'beneficiario', label: 'Beneficiario / Responsable / Chofer', default: true, group: 'Clasificación y Operación',
-        getter: (c) => c.beneficiario || (c.customFields && (c.customFields.beneficiario || c.customFields['Beneficiario'])) || (c.transferData && c.transferData.titular) || '' },
-      { id: 'referencia', label: 'Referencia / Vehículo (Patente)', default: true, group: 'Clasificación y Operación',
-        getter: (c) => c.referencia || (c.customFields && (c.customFields.referencia || c.customFields['Referencia'] || c.customFields['Vehículo / Patente'])) || '' },
-      { id: 'proyecto', label: 'Proyecto / Obra', default: true, group: 'Clasificación y Operación',
-        getter: (c) => c.proyecto || (c.customFields && (c.customFields.proyecto || c.customFields['Proyecto'] || c.customFields['PROYECTO'])) || '' },
-      { id: 'motivoTarea', label: 'Descripción / Tarea de Obra o Viático', default: false, group: 'Clasificación y Operación',
-        getter: (c) => (c.customFields && (c.customFields.motivo_tarea || c.customFields['TAREA'] || c.customFields['Descripción / Motivo de Viático'] || c.customFields['motivo_tarea_obra'])) || '' },
-      { id: 'tipoHospedaje', label: 'Tipo de Hospedaje / Cochera / Depósito', default: false, group: 'Clasificación y Operación',
-        getter: (c) => (c.customFields && (c.customFields.tipo_hospedaje || c.customFields['Tipo de Hospedaje / Cochera / Depósito'])) || '' },
 
-      // Grupo 3: Datos Bancarios y Financieros
-      { id: 'titular', label: 'Titular de Cuenta Bancaria', default: true, group: 'Datos Bancarios y Financieros',
-        getter: (c) => (c.transferData && c.transferData.titular) || c.beneficiario || '' },
-      { id: 'cuit', label: 'CUIT / CUIL', default: true, group: 'Datos Bancarios y Financieros',
-        getter: (c) => {
-          const v = (c.transferData && c.transferData.cuit) || (c.customFields && (c.customFields.cuit || c.customFields['CUIT'] || c.customFields['CUIL'])) || '';
-          return v ? `="${v}"` : '';
-        }},
-      { id: 'cbu', label: 'CBU / CVU o Alias', default: true, group: 'Datos Bancarios y Financieros',
-        getter: (c) => {
-          const v = (c.transferData && c.transferData.cbu) || (c.customFields && (c.customFields.cbu || c.customFields['CBU'] || c.customFields['CVU'] || c.customFields['Alias'])) || '';
-          return v ? `="${v}"` : '';
-        }},
+      // 6. Monto Total en $ ARS
       { id: 'montoArs', label: 'Monto Total en $ ARS', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5335,6 +5597,42 @@ CREATE TABLE card_attachments (
           const m = cf['monto_cotizado'] || cf['MONTO Final a PAGAR'] || cf['MONTO Solicitado'] || cf['MONTO COTIZADO'] || cf['MONTO ADELANTO DE OBRA $'] || '';
           return formatExcelMoney(m);
         }},
+
+      // 7. Titular de Cuenta Bancaria
+      { id: 'titular', label: 'Titular de Cuenta Bancaria', default: true, group: 'Datos Bancarios y Financieros',
+        getter: (c) => (c.transferData && c.transferData.titular) || c.beneficiario || '' },
+
+      // 8. CUIT / CUIL
+      { id: 'cuit', label: 'CUIT / CUIL', default: true, group: 'Datos Bancarios y Financieros',
+        getter: (c) => {
+          const v = (c.transferData && c.transferData.cuit) || (c.customFields && (c.customFields.cuit || c.customFields['CUIT'] || c.customFields['CUIL'])) || '';
+          return v ? `="${v}"` : '';
+        }},
+
+      // 9. CBU / CVU o Alias
+      { id: 'cbu', label: 'CBU / CVU o Alias', default: true, group: 'Datos Bancarios y Financieros',
+        getter: (c) => {
+          const v = (c.transferData && c.transferData.cbu) || (c.customFields && (c.customFields.cbu || c.customFields['CBU'] || c.customFields['CVU'] || c.customFields['Alias'])) || '';
+          return v ? `="${v}"` : '';
+        }},
+
+      // 10. Tipo de Tarea (Transporte: Directa, Inversa, Despacho, Grúa)
+      { id: 'tipo_tarea', label: 'Tipo de Tarea (Transporte: Directa, Inversa, Despacho, Grúa)', default: true, group: 'Clasificación y Operación',
+        getter: (c) => c.tipo_tarea || (c.customFields && (c.customFields.tipo_tarea || c.customFields['Tipo de Tarea'] || c.customFields['tipo_tarea_transporte'])) || '' },
+
+      // 11. Recursos / Proveedor / Cuadrillas (Etiquetas)
+      { id: 'labels', label: 'Recursos / Proveedor / Cuadrillas (Etiquetas)', default: true, group: 'Clasificación y Operación',
+        getter: (c) => (c.labels || []).map(lbl => lbl.name).join(' | ') },
+
+      // 12. Beneficiario / Responsable / Chofer
+      { id: 'beneficiario', label: 'Beneficiario / Responsable / Chofer', default: true, group: 'Clasificación y Operación',
+        getter: (c) => c.beneficiario || (c.customFields && (c.customFields.beneficiario || c.customFields['Beneficiario'])) || (c.transferData && c.transferData.titular) || '' },
+
+      // 13. Referencia / Vehículo (Patente)
+      { id: 'referencia', label: 'Referencia / Vehículo (Patente)', default: true, group: 'Clasificación y Operación',
+        getter: (c) => c.referencia || (c.customFields && (c.customFields.referencia || c.customFields['Referencia'] || c.customFields['Vehículo / Patente'])) || '' },
+
+      // 14. Monto Cotizado / Estimado ($)
       { id: 'montoCotizado', label: 'Monto Cotizado / Estimado ($)', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const cf = c.customFields || {};
@@ -5342,6 +5640,16 @@ CREATE TABLE card_attachments (
           const m = cf['monto_cotizado'] || cf['MONTO COTIZADO'] || cf['MONTO MÁX. A COTIZAR'] || t.monto_ars || '';
           return formatExcelMoney(m);
         }},
+
+      // 15. Proyecto / Obra
+      { id: 'proyecto', label: 'Proyecto / Obra', default: true, group: 'Clasificación y Operación',
+        getter: (c) => c.proyecto || (c.customFields && (c.customFields.proyecto || c.customFields['Proyecto'] || c.customFields['PROYECTO'])) || '' },
+
+      // 16. Estado de Pago (PAGADO / PENDIENTE)
+      { id: 'isPaid', label: 'Estado de Pago (PAGADO / PENDIENTE)', default: true, group: 'Identificación y Estados',
+        getter: (c) => c.isPaid ? 'PAGADO' : 'PENDIENTE' },
+
+      // 17. Monto Acordado Total Obra ($)
       { id: 'montoAcordado', label: 'Monto Acordado Total Obra ($)', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5349,6 +5657,8 @@ CREATE TABLE card_attachments (
           const m = t.monto_acordado || cf.monto_acordado || cf['Monto Acordado Total'] || '';
           return formatExcelMoney(m);
         }},
+
+      // 18. % Anticipo Solicitado
       { id: 'porcentajeAnticipo', label: '% Anticipo Solicitado', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5356,6 +5666,8 @@ CREATE TABLE card_attachments (
           const p = t.porcentaje_anticipo !== undefined ? t.porcentaje_anticipo : cf.porcentaje_anticipo;
           return (p !== undefined && p !== null && p !== '') ? (p + '%') : '';
         }},
+
+      // 19. Monto Anticipo a Pagar ($)
       { id: 'montoAnticipo', label: 'Monto Anticipo a Pagar ($)', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5363,6 +5675,8 @@ CREATE TABLE card_attachments (
           const m = t.monto_anticipo || cf.monto_anticipo || cf['Monto Anticipo'] || cf['MONTO ADELANTO DE OBRA $'] || '';
           return formatExcelMoney(m);
         }},
+
+      // 20. Saldo Restante de Obra ($)
       { id: 'saldoRestante', label: 'Saldo Restante de Obra ($)', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5370,12 +5684,8 @@ CREATE TABLE card_attachments (
           const s = t.saldo_restante !== undefined ? t.saldo_restante : cf.saldo_restante;
           return (s !== undefined && s !== null && s !== '') ? formatExcelMoney(s) : '';
         }},
-      { id: 'montoDiarioNoche', label: 'Tarifa Diaria Viático / Noche Hotel ($)', default: false, group: 'Datos Bancarios y Financieros',
-        getter: (c) => {
-          const t = c.transferData || {};
-          const m = t.monto_noche || t.monto_diario || '';
-          return formatExcelMoney(m);
-        }},
+
+      // 21. Aprobación PM (> $500.000)
       { id: 'aprobacionPm', label: 'Aprobación PM (> $500.000)', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const cf = c.customFields || {};
@@ -5386,6 +5696,8 @@ CREATE TABLE card_attachments (
           if (status === 'NO_REQUIERE' || status === false) return 'NO REQUIERE (<= $500.000)';
           return cf['PM Solicitante'] || cf['PM'] || status || '';
         }},
+
+      // 22. Desglose de Tramos / Días / Cuotas de Pago
       { id: 'paymentTranches', label: 'Desglose de Tramos / Días / Cuotas de Pago', default: true, group: 'Datos Bancarios y Financieros',
         getter: (c) => {
           const t = c.transferData || {};
@@ -5404,13 +5716,15 @@ CREATE TABLE card_attachments (
           }).join('; ');
         }},
 
-      // Grupo 4: Documentación y Facturación
+      // 23. N° Orden de Compra / Guía / Remito / Taller
       { id: 'ordenCompra', label: 'N° Orden de Compra / Guía / Remito / Taller', default: true, group: 'Documentación y Facturación',
         getter: (c) => {
           const cf = c.customFields || {};
           const v = cf.orden_compra || cf['N° Orden de Compra / Presupuesto'] || cf['N° Guía / Remito / Orden'] || cf['N° Orden de Compra / Taller'] || cf.guia_remito || '';
           return v ? `="${v}"` : '';
         }},
+
+      // 24. N° Factura / Recibo / Comprobante
       { id: 'facturaNum', label: 'N° Factura / Recibo / Comprobante', default: true, group: 'Documentación y Facturación',
         getter: (c) => {
           const cf = c.customFields || {};
@@ -5418,25 +5732,51 @@ CREATE TABLE card_attachments (
           return v ? `="${v}"` : '';
         }},
 
-      // Grupo 5: Plazos y Fechas Operativas
-      { id: 'fechaEjecucionPago', label: 'Fecha de Ejecución de Pago', default: true, group: 'Plazos y Fechas',
-        getter: (c) => c.fecha_ejecucion_pago || (c.customFields && (c.customFields.fecha_ejecucion_pago || c.customFields['Fecha de Ejecución de Pago'])) || '' },
+      // 25. Fecha Necesidad / Turno
       { id: 'fechaNecesidad', label: 'Fecha Necesidad / Turno', default: true, group: 'Plazos y Fechas',
         getter: (c) => (c.customFields && (c.customFields.fecha_necesidad || c.customFields['FECHA de Necesidad de Material'] || c.customFields['Fecha Necesidad de Transporte'] || c.customFields['Fecha Necesidad de Servicio'] || c.customFields['FECHA de Solicitud'])) || '' },
-      { id: 'fechaReserva', label: 'Fecha de Reserva', default: false, group: 'Plazos y Fechas',
-        getter: (c) => c.fecha_reserva || (c.customFields && (c.customFields.fecha_reserva || c.customFields['Fecha de Reserva'])) || (c.transferData && c.transferData.fecha_desde) || '' },
+
+      // 26. Fecha Reserva / Estadía Desde
       { id: 'fechaDesde', label: 'Fecha Reserva / Estadía Desde', default: true, group: 'Plazos y Fechas',
         getter: (c) => (c.transferData && c.transferData.fecha_desde) || '' },
+
+      // 27. Fecha Reserva / Estadía Hasta
       { id: 'fechaHasta', label: 'Fecha Reserva / Estadía Hasta', default: true, group: 'Plazos y Fechas',
         getter: (c) => (c.transferData && c.transferData.fecha_hasta) || '' },
+
+      // 28. Días de Viático / Noches Hotel / Plazo
       { id: 'dias', label: 'Días de Viático / Noches Hotel / Plazo', default: true, group: 'Plazos y Fechas',
         getter: (c) => (c.transferData && c.transferData.dias_reservados) || '' },
-      { id: 'isIndefinite', label: 'Contrato / Estadía Indefinida', default: false, group: 'Plazos y Fechas',
-        getter: (c) => (c.transferData && c.transferData.is_indefinite) ? 'SÍ' : 'NO' },
+
+      // 29. Vencimiento de Pago / Tarjeta
       { id: 'vencimiento', label: 'Vencimiento de Pago / Tarjeta', default: true, group: 'Plazos y Fechas',
         getter: (c) => (c.transferData && c.transferData.vencimiento) || c.due ? String((c.transferData && c.transferData.vencimiento) || c.due).split('T')[0] : '' },
 
-      // Grupo 6: Adjuntos y Observaciones
+      // 30. Descripción / Observaciones
+      { id: 'desc', label: 'Descripción / Observaciones', default: true, group: 'Adjuntos y Observaciones',
+        getter: (c) => (c.desc || '').replace(/[\r\n]+/g, ' ') },
+
+      // Columnas adicionales opcionales
+      { id: 'id', label: 'ID Único de Tarjeta', default: false, group: 'Identificación y Estados',
+        getter: (c) => c.id },
+      { id: 'createdAt', label: 'Fecha de Creación', default: false, group: 'Identificación y Estados',
+        getter: (c) => c.createdAt ? String(c.createdAt).split('T')[0] : '' },
+      { id: 'updatedAt', label: 'Última Actualización', default: false, group: 'Identificación y Estados',
+        getter: (c) => c.updatedAt ? String(c.updatedAt).split('T')[0] : '' },
+      { id: 'motivoTarea', label: 'Descripción / Tarea de Obra o Viático', default: false, group: 'Clasificación y Operación',
+        getter: (c) => (c.customFields && (c.customFields.motivo_tarea || c.customFields['TAREA'] || c.customFields['Descripción / Motivo de Viático'] || c.customFields['motivo_tarea_obra'])) || '' },
+      { id: 'tipoHospedaje', label: 'Tipo de Hospedaje / Cochera / Depósito', default: false, group: 'Clasificación y Operación',
+        getter: (c) => (c.customFields && (c.customFields.tipo_hospedaje || c.customFields['Tipo de Hospedaje / Cochera / Depósito'])) || '' },
+      { id: 'montoDiarioNoche', label: 'Tarifa Diaria Viático / Noche Hotel ($)', default: false, group: 'Datos Bancarios y Financieros',
+        getter: (c) => {
+          const t = c.transferData || {};
+          const m = t.monto_noche || t.monto_diario || '';
+          return formatExcelMoney(m);
+        }},
+      { id: 'fechaReserva', label: 'Fecha de Reserva', default: false, group: 'Plazos y Fechas',
+        getter: (c) => c.fecha_reserva || (c.customFields && (c.customFields.fecha_reserva || c.customFields['Fecha de Reserva'])) || (c.transferData && c.transferData.fecha_desde) || '' },
+      { id: 'isIndefinite', label: 'Contrato / Estadía Indefinida', default: false, group: 'Plazos y Fechas',
+        getter: (c) => (c.transferData && c.transferData.is_indefinite) ? 'SÍ' : 'NO' },
       { id: 'attachments', label: 'Archivos Adjuntos', default: false, group: 'Adjuntos y Observaciones',
         getter: (c) => {
           if (!c.attachments || !c.attachments.length) return '';
@@ -5446,9 +5786,7 @@ CREATE TABLE card_attachments (
         getter: (c) => {
           const cf = c.customFields || {};
           return Object.entries(cf).map(([k, v]) => `${k}: ${v}`).join('; ');
-        }},
-      { id: 'desc', label: 'Descripción / Observaciones', default: true, group: 'Adjuntos y Observaciones',
-        getter: (c) => (c.desc || '').replace(/[\r\n]+/g, ' ') }
+        }}
     ];
 
     let exportSelectedColumnIds = new Set(
@@ -5459,11 +5797,14 @@ CREATE TABLE card_attachments (
       const modal = document.getElementById('modalExportData');
       if (!modal) return;
 
+      const user = getCurrentUser();
+      const allowedBoards = boards.filter(b => isUserAllowedToBoard(b.id, user));
+
       // 1. Renderizar lista de tableros
       const boardsListContainer = document.getElementById('exportBoardsList');
       boardsListContainer.innerHTML = '';
 
-      boards.forEach(b => {
+      allowedBoards.forEach(b => {
         const cardCount = (b.cards || []).length;
         const isChecked = preselectedBoardId ? (b.id === preselectedBoardId || b.key === preselectedBoardId) : true;
         const div = document.createElement('label');
@@ -5850,6 +6191,16 @@ CREATE TABLE card_attachments (
       editSelectedLabels = new Set((card.labels || []).map(l => l.name));
       editSelectedSitios = new Set((card.sitios || []).map(s => s.name));
 
+      const isV = isViewer();
+      const btnToggle = document.getElementById('btnToggleEditCard');
+      const btnDb = document.getElementById('btnDetailSaveDb');
+      const btnDel = document.getElementById('btnDeleteDetailCard');
+      const btnFootEdit = document.getElementById('btnFooterEditCard');
+      if (btnToggle) btnToggle.style.display = isV ? 'none' : 'inline-flex';
+      if (btnDb) btnDb.style.display = isV ? 'none' : 'inline-flex';
+      if (btnDel) btnDel.style.display = isV ? 'none' : 'inline-flex';
+      if (btnFootEdit) btnFootEdit.style.display = isV ? 'none' : 'inline-flex';
+
       document.getElementById('lblDetailTitle').innerText = card.name;
       renderDetailContent();
       document.getElementById('modalCardDetail').classList.add('active');
@@ -5857,6 +6208,10 @@ CREATE TABLE card_attachments (
 
     function toggleCardEditMode(forceState = null) {
       if (!detailCardContext) return;
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para editar tarjetas en modo Solo Lectura.');
+        return;
+      }
       if (typeof forceState === 'boolean') {
         isEditingCardDetail = forceState;
       } else {
@@ -7358,12 +7713,23 @@ CREATE TABLE card_attachments (
     // CONFIGURACIÓN DE CAMPOS POR TABLERO
     // ==========================================
     function openConfigFieldsModal(targetBoardId = null) {
-      const bId = targetBoardId || (currentBoardId !== 'dashboard' ? currentBoardId : boards[0].id);
-      const board = boards.find(b => b.id === bId);
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para configurar campos en modo Solo Lectura.');
+        return;
+      }
+      const user = getCurrentUser();
+      const allowedBoards = boards.filter(b => isUserAllowedToBoard(b.id, user));
+      if (allowedBoards.length === 0) return;
+
+      const bId = (targetBoardId && allowedBoards.some(b => b.id === targetBoardId))
+        ? targetBoardId
+        : ((currentBoardId !== 'dashboard' && allowedBoards.some(b => b.id === currentBoardId)) ? currentBoardId : allowedBoards[0].id);
+
+      const board = allowedBoards.find(b => b.id === bId);
       if (!board) return;
 
       const sel = document.getElementById('selConfigBoard');
-      sel.innerHTML = boards.map(b => `<option value="${b.id}" ${b.id === bId ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+      sel.innerHTML = allowedBoards.map(b => `<option value="${b.id}" ${b.id === bId ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
 
       loadBoardConfigIntoEditor(bId);
 
@@ -7561,6 +7927,17 @@ CREATE TABLE card_attachments (
     // MODAL NUEVA TARJETA DINÁMICO
     // ==========================================
     function triggerNewCard(targetBoardId = null, targetListId = null) {
+      if (isViewer()) {
+        showToast('⚠️ No tienes permisos para crear tarjetas en modo Solo Lectura.');
+        return;
+      }
+      const user = getCurrentUser();
+      const allowedBoards = boards.filter(b => isUserAllowedToBoard(b.id, user));
+      if (allowedBoards.length === 0) {
+        showToast('⚠️ No tienes acceso a ningún tablero para crear tarjetas.');
+        return;
+      }
+
       selectedLabels.clear();
       selectedSitios.clear();
       pendingAttachmentsNewCard = [];
@@ -7576,9 +7953,12 @@ CREATE TABLE card_attachments (
       }
 
       const selBoard = document.getElementById('selModalBoard');
-      selBoard.innerHTML = boards.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+      selBoard.innerHTML = allowedBoards.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
 
-      const bId = targetBoardId || (currentBoardId !== 'dashboard' ? currentBoardId : boards[0].id);
+      let bId = targetBoardId;
+      if (!bId || !allowedBoards.some(b => b.id === bId)) {
+        bId = (currentBoardId !== 'dashboard' && allowedBoards.some(b => b.id === currentBoardId)) ? currentBoardId : allowedBoards[0].id;
+      }
       selBoard.value = bId;
 
       buildDynamicModalForm(bId, targetListId);
@@ -9414,23 +9794,21 @@ CREATE TABLE card_attachments (
     window.deleteImprovement = deleteImprovement;
 
     // ==========================================
-    // AUTHENTICATION & PRELOADER CONTROLLER
+    // AUTHENTICATION & RBAC PERMISSION CONTROLLER
     // ==========================================
     const AUTH_STORAGE_KEY = 'celltrex_session_user';
-    const VALID_ACCOUNTS = [
-      { email: 'admin@celltrex.com.ar', pass: 'celltrex2026', name: 'Administrador', role: 'Administrador' },
-      { email: 'admin', pass: 'celltrex2026', name: 'Administrador', role: 'Administrador' },
-      { email: 'operaciones@celltrex.com.ar', pass: 'celltrex2026', name: 'Operaciones', role: 'Coordinador' },
-      { email: 'compras@celltrex.com.ar', pass: 'celltrex2026', name: 'Compras', role: 'Gestor' }
-    ];
 
-    function getAuthUser() {
+    function getCurrentUser() {
       try {
-        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY);
         return raw ? JSON.parse(raw) : null;
       } catch(e) {
         return null;
       }
+    }
+
+    function getAuthUser() {
+      return getCurrentUser();
     }
 
     function setAuthUser(user) {
@@ -9440,7 +9818,34 @@ CREATE TABLE card_attachments (
 
     function clearAuthUser() {
       localStorage.removeItem(AUTH_STORAGE_KEY);
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
       updateAuthUI(null);
+    }
+
+    function isViewer(user = getCurrentUser()) {
+      return !!(user && user.role === 'viewer');
+    }
+
+    function isAdmin(user = getCurrentUser()) {
+      return !!(user && user.role === 'admin');
+    }
+
+    function isUserAllowedToBoard(boardId, user = getCurrentUser()) {
+      if (boardId === 'dashboard') return true;
+      if (!user) return true;
+      if (user.role === 'admin') return true;
+      const allowed = user.allowed_boards;
+      if (!allowed || !Array.isArray(allowed)) return true;
+      if (allowed.includes('*')) return true;
+      return allowed.includes(boardId);
+    }
+
+    function getUserAllowedBoards(user = getCurrentUser()) {
+      if (!user || user.role === 'admin') return boards.map(b => b.id);
+      const allowed = user.allowed_boards;
+      if (!allowed || !Array.isArray(allowed)) return boards.map(b => b.id);
+      if (allowed.includes('*')) return boards.map(b => b.id);
+      return boards.filter(b => allowed.includes(b.id)).map(b => b.id);
     }
 
     function updateAuthUI(user) {
@@ -9448,12 +9853,37 @@ CREATE TABLE card_attachments (
       const avatar = document.getElementById('userAvatarText');
       const nameEl = document.getElementById('userDisplayName');
       const loginScreen = document.getElementById('celltrexLoginScreen');
+      const btnAdminHeader = document.getElementById('btnOpenUserAdminModal');
+      const btnAdminDrawer = document.getElementById('btnDrawerUserAdmin');
+
+      document.body.classList.remove('role-admin', 'role-operator', 'role-viewer');
 
       if (user) {
         document.body.classList.add('authenticated');
+        document.body.classList.add(`role-${user.role || 'operator'}`);
+
         if (badge) badge.style.display = 'flex';
-        if (avatar) avatar.innerText = (user.name || 'US').substring(0, 2).toUpperCase();
-        if (nameEl) nameEl.innerText = user.name || user.email || 'Operador';
+        if (avatar) {
+          const initials = (user.name || user.email || 'US')
+            .split(' ')
+            .filter(Boolean)
+            .map(p => p[0])
+            .join('')
+            .substring(0, 2)
+            .toUpperCase();
+          avatar.innerText = initials || 'US';
+        }
+        if (nameEl) {
+          let roleTag = '';
+          if (user.role === 'admin') roleTag = ' (Admin)';
+          else if (user.role === 'viewer') roleTag = ' (Solo Lectura)';
+          nameEl.innerText = (user.name || user.email || 'Operador') + roleTag;
+        }
+
+        const isAdm = user.role === 'admin';
+        if (btnAdminHeader) btnAdminHeader.style.display = isAdm ? 'inline-flex' : 'none';
+        if (btnAdminDrawer) btnAdminDrawer.style.display = isAdm ? 'flex' : 'none';
+
         if (loginScreen) {
           loginScreen.classList.remove('active');
           loginScreen.style.display = 'none';
@@ -9461,6 +9891,9 @@ CREATE TABLE card_attachments (
       } else {
         document.body.classList.remove('authenticated');
         if (badge) badge.style.display = 'none';
+        if (btnAdminHeader) btnAdminHeader.style.display = 'none';
+        if (btnAdminDrawer) btnAdminDrawer.style.display = 'none';
+
         if (loginScreen) {
           loginScreen.classList.add('active');
           loginScreen.style.display = 'flex';
@@ -9517,7 +9950,7 @@ CREATE TABLE card_attachments (
       setTimeout(advance, 100);
     }
 
-    function handleLoginSubmit() {
+    async function handleLoginSubmit() {
       const emailInput = document.getElementById('loginEmail');
       const passInput = document.getElementById('loginPassword');
       const rememberInput = document.getElementById('loginRemember');
@@ -9530,51 +9963,85 @@ CREATE TABLE card_attachments (
 
       if (errBox) errBox.style.display = 'none';
 
-      const matched = VALID_ACCOUNTS.find(a => 
-        (a.email.toLowerCase() === email && a.pass === pass)
-      );
-
-      const isValid = matched || (email.length >= 3 && pass === 'celltrex2026') || (email.endsWith('@celltrex.com.ar') && pass.length >= 4);
+      if (!email || !pass) {
+        if (errText) errText.innerText = 'Por favor ingresa tu correo y contraseña.';
+        if (errBox) errBox.style.display = 'flex';
+        return;
+      }
 
       if (btnSubmit) {
         btnSubmit.disabled = true;
         btnSubmit.innerHTML = '<span>Verificando credenciales...</span>';
       }
 
-      setTimeout(() => {
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: pass })
+        });
+        const result = await response.json();
+
         if (btnSubmit) {
           btnSubmit.disabled = false;
           btnSubmit.innerHTML = '<span>Ingresar al Sistema</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
         }
 
-        if (isValid) {
-          const userObj = matched || {
-            email: email,
-            name: email.includes('@') ? email.split('@')[0].toUpperCase() : email.toUpperCase(),
-            role: 'Operador Celltrex'
-          };
-
+        if (response.ok && result.success && result.user) {
+          const userObj = result.user;
           if (rememberInput && rememberInput.checked) {
             setAuthUser(userObj);
           } else {
             sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userObj));
             updateAuthUI(userObj);
           }
-
-          showToast('👋 ¡Bienvenido, ' + userObj.name + '! Enlace operativo establecido.');
+          populateBoardNavSelectors();
+          setView('dashboard');
+          showToast('👋 ¡Bienvenido, ' + (userObj.name || userObj.email) + '! Enlace operativo establecido.');
         } else {
-          if (errText) errText.innerText = 'Usuario o contraseña incorrectos. Prueba con admin@celltrex.com.ar / celltrex2026';
+          if (errText) errText.innerText = result.error || 'Usuario o contraseña incorrectos.';
           if (errBox) errBox.style.display = 'flex';
           passInput.focus();
         }
-      }, 400);
+      } catch (err) {
+        console.warn('Login API offline o no disponible, probando fallback local:', err);
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = '<span>Ingresar al Sistema</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+        }
+
+        // Acceso administrativo por defecto en caso de ejecución local sin servidor
+        if (email === 'administracion@celltrex.com' && pass === 'celltrex2026') {
+          const defaultAdmin = {
+            id: 'admin_local',
+            name: 'Administración Celltrex',
+            email: 'administracion@celltrex.com',
+            role: 'admin',
+            allowed_boards: ['*'],
+            is_active: true
+          };
+          if (rememberInput && rememberInput.checked) {
+            setAuthUser(defaultAdmin);
+          } else {
+            sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(defaultAdmin));
+            updateAuthUI(defaultAdmin);
+          }
+          populateBoardNavSelectors();
+          setView('dashboard');
+          showToast('👋 ¡Bienvenido, Administración Celltrex! (Modo Local)');
+        } else {
+          if (errText) errText.innerText = 'No se pudo conectar con el servidor o credenciales inválidas.';
+          if (errBox) errBox.style.display = 'flex';
+          passInput.focus();
+        }
+      }
     }
 
     function handleLogout() {
       if (confirm('¿Cerrar la sesión operativa actual?')) {
         clearAuthUser();
         sessionStorage.removeItem(AUTH_STORAGE_KEY);
-        document.body.classList.remove('authenticated');
+        document.body.classList.remove('authenticated', 'role-admin', 'role-operator', 'role-viewer');
         const loginScreen = document.getElementById('celltrexLoginScreen');
         if (loginScreen) {
           loginScreen.classList.add('active');
@@ -9585,6 +10052,405 @@ CREATE TABLE card_attachments (
         showToast('Sesión cerrada correctamente.');
       }
     }
+
+    // ==========================================
+    // USER ADMIN & PERMISSIONS CONTROLLER
+    // ==========================================
+    let userAdminList = [];
+
+    async function openUserAdminModal() {
+      const user = getCurrentUser();
+      if (!user || user.role !== 'admin') {
+        showToast('⚠️ Acceso restringido. Solo administradores pueden gestionar usuarios.');
+        return;
+      }
+      showUserAdminList();
+      const modal = document.getElementById('modalUserAdmin');
+      if (modal) modal.classList.add('active');
+      await loadUserAdminData();
+    }
+
+    function closeUserAdminModal() {
+      const modal = document.getElementById('modalUserAdmin');
+      if (modal) modal.classList.remove('active');
+    }
+
+    function showUserAdminList() {
+      const listView = document.getElementById('userAdminListView');
+      const formView = document.getElementById('userAdminFormView');
+      if (listView) listView.style.display = 'block';
+      if (formView) formView.style.display = 'none';
+    }
+
+    async function loadUserAdminData() {
+      const tbody = document.getElementById('userAdminTableBody');
+      const countEl = document.getElementById('lblUserAdminCount');
+      if (!tbody) return;
+
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748B;">Cargando usuarios...</td></tr>';
+
+      try {
+        const res = await fetch('/api/users');
+        const data = await res.json();
+        if (data && data.success && Array.isArray(data.data)) {
+          userAdminList = data.data;
+        } else {
+          userAdminList = [];
+        }
+      } catch (e) {
+        console.warn('Error cargando usuarios desde API:', e);
+        userAdminList = [
+          {
+            id: 'admin_local',
+            name: 'Administración Celltrex',
+            email: 'administracion@celltrex.com',
+            role: 'admin',
+            allowed_boards: ['*'],
+            is_active: true
+          }
+        ];
+      }
+
+      if (countEl) countEl.innerText = userAdminList.length;
+      renderUserAdminTable();
+    }
+
+    function renderUserAdminTable() {
+      const tbody = document.getElementById('userAdminTableBody');
+      if (!tbody) return;
+
+      if (userAdminList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748B;">No hay usuarios registrados.</td></tr>';
+        return;
+      }
+
+      const roleLabels = {
+        admin: { label: 'Administrador', class: 'admin', icon: '👑' },
+        operator: { label: 'Operador', class: 'operator', icon: '⚡' },
+        viewer: { label: 'Solo Lectura', class: 'viewer', icon: '👁️' }
+      };
+
+      tbody.innerHTML = '';
+      userAdminList.forEach(u => {
+        const tr = document.createElement('tr');
+        const rInfo = roleLabels[u.role] || roleLabels.operator;
+
+        let boardsHtml = '';
+        const allowed = Array.isArray(u.allowed_boards) ? u.allowed_boards : ['*'];
+        if (u.role === 'admin' || allowed.includes('*')) {
+          boardsHtml = '<span class="board-tag-pill" style="background:#EEF2FF; color:#4338CA; font-weight:700;">✨ Todos los Tableros</span>';
+        } else if (allowed.length === 0) {
+          boardsHtml = '<span class="board-tag-pill" style="background:#FEE2E2; color:#991B1B;">Sin tableros asignados</span>';
+        } else {
+          boardsHtml = allowed.map(bId => {
+            const bObj = boards.find(b => b.id === bId);
+            const bName = bObj ? ((bObj.emoji || getEmoji(bObj.name)) + ' ' + bObj.name) : bId;
+            return `<span class="board-tag-pill">${esc(bName)}</span>`;
+          }).join('');
+        }
+
+        const isMainAdmin = u.email && u.email.toLowerCase() === 'administracion@celltrex.com';
+
+        tr.innerHTML = `
+          <td>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="user-avatar-circle" style="width:34px; height:34px; font-size:0.75rem;">
+                ${esc((u.name || u.email || 'U').substring(0, 2).toUpperCase())}
+              </div>
+              <div>
+                <div style="font-weight:700; color:var(--text-main); font-size:0.85rem;">${esc(u.name || 'Sin nombre')}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted);">${esc(u.email)}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="role-badge ${rInfo.class}">${rInfo.icon} ${rInfo.label}</span>
+          </td>
+          <td style="max-width:320px;">
+            <div style="display:flex; flex-wrap:wrap; gap:2px;">
+              ${boardsHtml}
+            </div>
+          </td>
+          <td>
+            <span class="status-badge ${u.is_active ? 'active' : 'inactive'}">
+              <span style="font-size:0.6rem;">●</span> ${u.is_active ? 'Activo' : 'Inactivo'}
+            </span>
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button type="button" class="btn btn-outline" onclick="editUserAdmin('${u.id}')" style="font-size:0.75rem; padding:4px 9px; margin-right:4px;" title="Editar usuario">
+              ✏️ Editar
+            </button>
+            ${isMainAdmin ? '' : `
+              <button type="button" class="btn btn-outline" onclick="deleteUserAdmin('${u.id}', '${esc(u.name || u.email)}', '${u.email}')" style="font-size:0.75rem; padding:4px 9px; color:#DC2626; border-color:#FECACA;" title="Eliminar usuario">
+                🗑️
+              </button>
+            `}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openNewUserForm() {
+      const listView = document.getElementById('userAdminListView');
+      const formView = document.getElementById('userAdminFormView');
+      const titleEl = document.getElementById('userAdminFormTitle');
+
+      document.getElementById('userFormId').value = '';
+      document.getElementById('userFormName').value = '';
+      document.getElementById('userFormEmail').value = '';
+      document.getElementById('userFormPassword').value = '';
+      document.getElementById('userFormPassword').required = true;
+      document.getElementById('userFormPasswordHint').innerText = '*';
+      document.getElementById('userFormPasswordHelp').innerText = 'Mínimo 4 caracteres.';
+      document.getElementById('userFormRole').value = 'operator';
+      document.getElementById('userFormActive').checked = true;
+      document.getElementById('userFormAllBoards').checked = false;
+      document.getElementById('userFormAllBoards').disabled = false;
+
+      if (titleEl) titleEl.innerHTML = '➕ Registrar Nuevo Usuario';
+
+      renderBoardCheckboxesForUser([]);
+      handleUserRoleChange();
+
+      if (listView) listView.style.display = 'none';
+      if (formView) formView.style.display = 'block';
+    }
+
+    function editUserAdmin(userId) {
+      const user = userAdminList.find(u => String(u.id) === String(userId));
+      if (!user) return;
+
+      const listView = document.getElementById('userAdminListView');
+      const formView = document.getElementById('userAdminFormView');
+      const titleEl = document.getElementById('userAdminFormTitle');
+
+      document.getElementById('userFormId').value = user.id;
+      document.getElementById('userFormName').value = user.name || '';
+      document.getElementById('userFormEmail').value = user.email || '';
+      document.getElementById('userFormPassword').value = '';
+      document.getElementById('userFormPassword').required = false;
+      document.getElementById('userFormPasswordHint').innerText = '(opcional)';
+      document.getElementById('userFormPasswordHelp').innerText = 'Dejar vacío si no deseas modificar la contraseña.';
+      document.getElementById('userFormRole').value = user.role || 'operator';
+      document.getElementById('userFormActive').checked = user.is_active !== false;
+
+      const allowed = Array.isArray(user.allowed_boards) ? user.allowed_boards : ['*'];
+      const hasAll = allowed.includes('*') || user.role === 'admin';
+      document.getElementById('userFormAllBoards').checked = hasAll;
+
+      if (titleEl) titleEl.innerHTML = `✏️ Editar Usuario: <span style="color:var(--accent);">${esc(user.name || user.email)}</span>`;
+
+      renderBoardCheckboxesForUser(allowed);
+      handleUserRoleChange();
+
+      if (listView) listView.style.display = 'none';
+      if (formView) formView.style.display = 'block';
+    }
+
+    function renderBoardCheckboxesForUser(selectedBoards = []) {
+      const container = document.getElementById('userFormBoardsCheckboxes');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const hasAll = selectedBoards.includes('*');
+
+      boards.forEach(b => {
+        const isChecked = hasAll || selectedBoards.includes(b.id);
+        const icon = b.emoji || getEmoji(b.name);
+        const label = document.createElement('label');
+        label.className = 'board-checkbox-item';
+        label.style.display = 'flex';
+        label.style.alignItems = 'center';
+        label.style.gap = '8px';
+        label.style.padding = '8px 10px';
+        label.style.background = '#FFFFFF';
+        label.style.border = '1px solid #E2E8F0';
+        label.style.borderRadius = '6px';
+        label.style.fontSize = '0.78rem';
+        label.style.cursor = 'pointer';
+        label.innerHTML = `
+          <input type="checkbox" value="${b.id}" class="chk-user-board" ${isChecked ? 'checked' : ''} style="accent-color:var(--accent);" />
+          <span style="font-size:1.05rem;">${icon}</span>
+          <span style="font-weight:600; color:var(--text-main);">${esc(b.name)}</span>
+        `;
+        container.appendChild(label);
+      });
+    }
+
+    function handleUserRoleChange() {
+      const role = document.getElementById('userFormRole')?.value;
+      const allBoardsCb = document.getElementById('userFormAllBoards');
+      const chks = document.querySelectorAll('.chk-user-board');
+
+      if (role === 'admin') {
+        if (allBoardsCb) {
+          allBoardsCb.checked = true;
+          allBoardsCb.disabled = true;
+        }
+        chks.forEach(cb => {
+          cb.checked = true;
+          cb.disabled = true;
+          if (cb.parentElement) cb.parentElement.style.opacity = '0.6';
+        });
+      } else {
+        if (allBoardsCb) {
+          allBoardsCb.disabled = false;
+        }
+        toggleAllBoardsUserSelection(allBoardsCb ? allBoardsCb.checked : false);
+      }
+    }
+
+    function toggleAllBoardsUserSelection(checked) {
+      const chks = document.querySelectorAll('.chk-user-board');
+      chks.forEach(cb => {
+        if (checked) {
+          cb.checked = true;
+          cb.disabled = true;
+          if (cb.parentElement) cb.parentElement.style.opacity = '0.6';
+        } else {
+          cb.disabled = false;
+          if (cb.parentElement) cb.parentElement.style.opacity = '1';
+        }
+      });
+    }
+
+    async function saveUserAdmin() {
+      const id = document.getElementById('userFormId').value.trim();
+      const name = document.getElementById('userFormName').value.trim();
+      const email = document.getElementById('userFormEmail').value.trim().toLowerCase();
+      const password = document.getElementById('userFormPassword').value.trim();
+      const role = document.getElementById('userFormRole').value;
+      const isActive = document.getElementById('userFormActive').checked;
+      const allBoards = document.getElementById('userFormAllBoards').checked || role === 'admin';
+
+      if (!name || !email) {
+        showToast('⚠️ Por favor completa el nombre y correo del usuario.');
+        return;
+      }
+
+      if (!id && (!password || password.length < 4)) {
+        showToast('⚠️ La contraseña para un nuevo usuario debe tener al menos 4 caracteres.');
+        return;
+      }
+
+      let allowedBoards = [];
+      if (allBoards) {
+        allowedBoards = ['*'];
+      } else {
+        const checkedBoxes = Array.from(document.querySelectorAll('.chk-user-board:checked'));
+        allowedBoards = checkedBoxes.map(cb => cb.value);
+        if (allowedBoards.length === 0) {
+          if (!confirm('No seleccionaste ningún tablero para este usuario. No podrá acceder a ningún tablero operativo. ¿Deseas guardar de todos modos?')) {
+            return;
+          }
+        }
+      }
+
+      const payload = {
+        name,
+        email,
+        role,
+        allowed_boards: allowedBoards,
+        is_active: isActive
+      };
+      if (password) {
+        payload.password = password;
+      }
+
+      const saveBtn = document.getElementById('btnSaveUserForm');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Guardando...';
+      }
+
+      try {
+        let res;
+        if (id) {
+          res = await fetch(`/api/users/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } else {
+          res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        }
+
+        const data = await res.json();
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<span>💾</span> Guardar Usuario';
+        }
+
+        if (res.ok && data.success) {
+          showToast(`✓ Usuario "${name}" guardado exitosamente.`);
+          const currentUser = getCurrentUser();
+          if (currentUser && (currentUser.id === id || currentUser.email.toLowerCase() === email)) {
+            const updatedSelf = { ...currentUser, ...payload };
+            if (localStorage.getItem(AUTH_STORAGE_KEY)) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedSelf));
+            if (sessionStorage.getItem(AUTH_STORAGE_KEY)) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedSelf));
+            updateAuthUI(updatedSelf);
+            populateBoardNavSelectors();
+          }
+          showUserAdminList();
+          await loadUserAdminData();
+        } else {
+          showToast('❌ Error: ' + (data.error || 'No se pudo guardar el usuario.'));
+        }
+      } catch (err) {
+        console.error('Error al guardar usuario:', err);
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<span>💾</span> Guardar Usuario';
+        }
+        showToast('❌ Error de comunicación con el servidor.');
+      }
+    }
+
+    async function deleteUserAdmin(userId, userName, userEmail) {
+      if (userEmail && userEmail.toLowerCase() === 'administracion@celltrex.com') {
+        showToast('⚠️ No es posible eliminar al usuario administrador principal.');
+        return;
+      }
+
+      const current = getCurrentUser();
+      if (current && (current.id === userId || (current.email && current.email.toLowerCase() === userEmail.toLowerCase()))) {
+        showToast('⚠️ No puedes eliminar tu propio usuario en la sesión actual.');
+        return;
+      }
+
+      if (!confirm(`¿Estás seguro de que deseas eliminar al usuario "${userName}" (${userEmail})?\nEsta acción no se puede deshacer.`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(`✓ Usuario "${userName}" eliminado.`);
+          await loadUserAdminData();
+        } else {
+          showToast('❌ Error: ' + (data.error || 'No se pudo eliminar el usuario.'));
+        }
+      } catch (err) {
+        console.error('Error al eliminar usuario:', err);
+        showToast('❌ Error de conexión al eliminar usuario.');
+      }
+    }
+
+    window.openUserAdminModal = openUserAdminModal;
+    window.closeUserAdminModal = closeUserAdminModal;
+    window.showUserAdminList = showUserAdminList;
+    window.openNewUserForm = openNewUserForm;
+    window.editUserAdmin = editUserAdmin;
+    window.deleteUserAdmin = deleteUserAdmin;
+    window.saveUserAdmin = saveUserAdmin;
+    window.handleUserRoleChange = handleUserRoleChange;
+    window.toggleAllBoardsUserSelection = toggleAllBoardsUserSelection;
 
     // Init
     window.addEventListener('DOMContentLoaded', () => {
@@ -9755,6 +10621,27 @@ CREATE TABLE card_attachments (
       const btnCancelImp = document.getElementById('btnCancelNewImprovement');
       if (btnCancelImp) btnCancelImp.onclick = closeNewImprovementModal;
 
+      // ==========================================
+      // Administración de Usuarios y Permisos Bindings
+      // ==========================================
+      const btnOpenAdminH = document.getElementById('btnOpenUserAdminModal');
+      if (btnOpenAdminH) btnOpenAdminH.onclick = openUserAdminModal;
+
+      const btnOpenAdminD = document.getElementById('btnDrawerUserAdmin');
+      if (btnOpenAdminD) btnOpenAdminD.onclick = () => {
+        closeDrawer();
+        openUserAdminModal();
+      };
+
+      const btnCloseAdminM = document.getElementById('btnCloseUserAdminModal');
+      if (btnCloseAdminM) btnCloseAdminM.onclick = closeUserAdminModal;
+
+      const btnNewUser = document.getElementById('btnUserAdminNewUser');
+      if (btnNewUser) btnNewUser.onclick = openNewUserForm;
+
+      const btnCancelUserF = document.getElementById('btnUserAdminCancelForm');
+      if (btnCancelUserF) btnCancelUserF.onclick = showUserAdminList;
+
       loadImprovements();
 
       setView('dashboard');
@@ -9783,6 +10670,8 @@ CREATE TABLE card_attachments (
         const currentUser = getAuthUser() || (sessionStorage.getItem(AUTH_STORAGE_KEY) ? JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)) : null);
         if (currentUser) {
           updateAuthUI(currentUser);
+          populateBoardNavSelectors();
+          setView('dashboard');
         } else {
           updateAuthUI(null);
         }

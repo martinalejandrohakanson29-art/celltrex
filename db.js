@@ -1,12 +1,85 @@
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
+const net = require('net');
 require('dotenv').config();
 
 const connectionString = process.env.DATABASE_URL;
 
 let pool = null;
 let isConnected = false;
+let embeddedPostgresInstance = null;
+
+async function ensureLocalPostgres(port = 5432) {
+  const isPortInUse = await new Promise(resolve => {
+    const socket = new net.Socket();
+    socket.setTimeout(800);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => {
+      resolve(false);
+    });
+    socket.connect(port, '127.0.0.1');
+  });
+
+  if (isPortInUse) {
+    console.log(`ℹ️  [DB] Detectado servicio PostgreSQL activo en 127.0.0.1:${port}.`);
+    return;
+  }
+
+  console.log(`🚀 [DB] Iniciando motor PostgreSQL local en puerto ${port}...`);
+  try {
+    const { default: EmbeddedPostgres } = await import('embedded-postgres');
+    const dbDir = path.join(__dirname, '.pgdata');
+    embeddedPostgresInstance = new EmbeddedPostgres({
+      databaseDir: dbDir,
+      port,
+      user: 'postgres',
+      password: 'password',
+      persistent: true
+    });
+
+    if (!fs.existsSync(dbDir)) {
+      console.log('📦 [DB] Inicializando cluster de base de datos local...');
+      await embeddedPostgresInstance.initialise();
+    }
+
+    await embeddedPostgresInstance.start();
+    console.log('✅ [DB] Motor PostgreSQL local iniciado correctamente.');
+
+    // Asegurar que la base de datos celltrex exista
+    try {
+      const rootClient = await embeddedPostgresInstance.getPgClient();
+      await rootClient.connect();
+      try {
+        await rootClient.query('CREATE DATABASE celltrex;');
+      } catch (e) {
+        // Ya existe
+      }
+      await rootClient.end();
+    } catch (e) {}
+
+    const cleanup = async () => {
+      if (embeddedPostgresInstance) {
+        try {
+          await embeddedPostgresInstance.stop();
+        } catch (e) {}
+        embeddedPostgresInstance = null;
+      }
+    };
+
+    process.once('SIGINT', cleanup);
+    process.once('SIGTERM', cleanup);
+  } catch (err) {
+    console.warn('⚠️  [DB] No se pudo iniciar PostgreSQL embebido:', err.message);
+  }
+}
 
 if (connectionString) {
   pool = new Pool({
@@ -29,12 +102,21 @@ async function query(text, params) {
 }
 
 async function initDatabase() {
+  const isLocal = connectionString && (connectionString.includes('localhost') || connectionString.includes('127.0.0.1'));
+  if (isLocal) {
+    await ensureLocalPostgres(5432);
+    pool = new Pool({
+      connectionString,
+      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false
+    });
+  }
+
   if (!pool) {
     console.log('ℹ️  [DB] No se detectó DATABASE_URL. Operando en modo standalone (fallback JSON).');
     return false;
   }
 
-    let client;
+  let client;
   try {
     client = await pool.connect();
     console.log('✅ [DB] Conexión establecida con PostgreSQL.');
@@ -186,6 +268,21 @@ async function initDatabase() {
       }
     } catch(errMigr) {
       console.log('ℹ️ [DB] Nota migracion labels a sitios:', errMigr.message);
+    }
+
+    // 3. Asegurar usuario administrador por defecto
+    try {
+      const resAdmin = await client.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', ['administracion@celltrex.com']);
+      if (resAdmin.rows.length === 0) {
+        await client.query(
+          `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          ['Administración Celltrex', 'administracion@celltrex.com', 'celltrex2026', 'admin', JSON.stringify(['*']), true]
+        );
+        console.log('👤 [DB] Usuario administrador por defecto creado: administracion@celltrex.com');
+      }
+    } catch(errUser) {
+      console.log('ℹ️ [DB] Nota verificación usuario admin:', errUser.message);
     }
 
     return true;
