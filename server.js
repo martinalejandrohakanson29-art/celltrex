@@ -770,7 +770,7 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const r = await db.query(
-      `SELECT id, name, email, password_hash, role, allowed_boards, is_active, created_at
+      `SELECT id, name, email, password_hash, role, proceso, allowed_boards, is_active, created_at
        FROM users WHERE LOWER(email) = LOWER($1)`,
       [cleanEmail]
     );
@@ -793,6 +793,7 @@ app.post('/api/auth/login', async (req, res) => {
       name: u.name,
       email: u.email,
       role: u.role,
+      proceso: u.proceso || 'TODOS',
       allowed_boards: typeof u.allowed_boards === 'string' ? JSON.parse(u.allowed_boards) : (u.allowed_boards || ['*']),
       is_active: u.is_active,
       created_at: u.created_at
@@ -819,7 +820,7 @@ app.get('/api/users', async (req, res) => {
 
   try {
     const r = await db.query(
-      `SELECT id, name, email, role, allowed_boards, is_active, created_at, updated_at
+      `SELECT id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at
        FROM users ORDER BY created_at ASC`
     );
     const users = r.rows.map(u => ({
@@ -877,14 +878,13 @@ app.post('/api/users', async (req, res) => {
     }
 
     const r = await db.query(
-      `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, name, email, role, allowed_boards, is_active, created_at`,
-      [name.trim(), cleanEmail, cleanPass, userRole, JSON.stringify(boardsList), activeState]
+      `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active, proceso)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at`,
+      [name.trim(), cleanEmail, cleanPass, userRole, JSON.stringify(boardsList), activeState, userProceso]
     );
 
     const created = r.rows[0];
-    created.proceso = userProceso;
     created.allowed_boards = typeof created.allowed_boards === 'string' ? JSON.parse(created.allowed_boards) : created.allowed_boards;
     res.json({ success: true, source: 'postgresql', data: created });
   } catch (err) {
@@ -930,10 +930,11 @@ app.put('/api/users/:id', async (req, res) => {
              role = COALESCE($4, role),
              allowed_boards = COALESCE($5, allowed_boards),
              is_active = COALESCE($6, is_active),
+             proceso = COALESCE($8, proceso),
              updated_at = NOW()
          WHERE id = $7
-         RETURNING id, name, email, role, allowed_boards, is_active, created_at, updated_at`,
-        [name ? name.trim() : null, cleanEmail, String(password).trim(), role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id]
+         RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, String(password).trim(), role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null]
       );
       if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
       const updated = r.rows[0];
@@ -947,10 +948,11 @@ app.put('/api/users/:id', async (req, res) => {
              role = COALESCE($3, role),
              allowed_boards = COALESCE($4, allowed_boards),
              is_active = COALESCE($5, is_active),
+             proceso = COALESCE($7, proceso),
              updated_at = NOW()
          WHERE id = $6
-         RETURNING id, name, email, role, allowed_boards, is_active, created_at, updated_at`,
-        [name ? name.trim() : null, cleanEmail, role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id]
+         RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null]
       );
       if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
       const updated = r.rows[0];

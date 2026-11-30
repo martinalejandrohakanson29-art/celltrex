@@ -177,6 +177,9 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Proceso al que pertenece el usuario (CLARO, TECO o TODOS) para el modulo de Compras
+ALTER TABLE users ADD COLUMN IF NOT EXISTS proceso VARCHAR(20) NOT NULL DEFAULT 'TODOS';
+
 DROP TRIGGER IF EXISTS set_timestamp_users ON users;
 CREATE TRIGGER set_timestamp_users
 BEFORE UPDATE ON users
