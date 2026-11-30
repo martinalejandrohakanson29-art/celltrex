@@ -1,0 +1,446 @@
+[
+  {
+    "id": "sol_mx2hwj8c_nx32",
+    "codigo": "SOL-2026-001",
+    "proceso": "CLARO",
+    "sitio_id": "sitio_pilar",
+    "sitio_name": "Obra Pilar - Depósito Norte",
+    "rubros": [
+      "Bulonería y Fijaciones",
+      "Materiales Eléctricos",
+      "Metalurgia y Perfilería"
+    ],
+    "observaciones_solicitante": "Pedir la bulonería a Bulonera del Oeste. El material eléctrico cotizar urgente en Electro Pampa para entrega este viernes.",
+    "archivo_original": null,
+    "items": [
+      {
+        "id": "item_1",
+        "posicion": 1,
+        "descripcion": "Tornillos autoperforantes T1 10x3/4 hex con arandela",
+        "cantidad": 1000,
+        "unidad": "u",
+        "rubro_sugerido": "Bulonería y Fijaciones",
+        "rubro_confirmado": "Bulonería y Fijaciones",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_2",
+        "posicion": 2,
+        "descripcion": "Bulones hexagonales 1/2 x 2 pulg con tuerca y arandela grower",
+        "cantidad": 250,
+        "unidad": "u",
+        "rubro_sugerido": "Bulonería y Fijaciones",
+        "rubro_confirmado": "Bulonería y Fijaciones",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_3",
+        "posicion": 3,
+        "descripcion": "Varilla roscada cincada 3/8 x 1m",
+        "cantidad": 20,
+        "unidad": "u",
+        "rubro_sugerido": "Bulonería y Fijaciones",
+        "rubro_confirmado": "Bulonería y Fijaciones",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_4",
+        "posicion": 4,
+        "descripcion": "Cable unipolar 4mm Normalizado IRAM antillama",
+        "cantidad": 300,
+        "unidad": "m",
+        "rubro_sugerido": "Materiales Eléctricos",
+        "rubro_confirmado": "Materiales Eléctricos",
+        "confianza_ia": 85,
+        "observaciones": ""
+      },
+      {
+        "id": "item_5",
+        "posicion": 5,
+        "descripcion": "Termomagnetica bipolar Schneider Electric 25A",
+        "cantidad": 8,
+        "unidad": "u",
+        "rubro_sugerido": "Materiales Eléctricos",
+        "rubro_confirmado": "Materiales Eléctricos",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_6",
+        "posicion": 6,
+        "descripcion": "Disyuntor diferencial bipolar 40A 30mA Schneider",
+        "cantidad": 2,
+        "unidad": "u",
+        "rubro_sugerido": "Materiales Eléctricos",
+        "rubro_confirmado": "Materiales Eléctricos",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_7",
+        "posicion": 7,
+        "descripcion": "Tubo estructural 40x40 espesor 1.6mm barra 6m",
+        "cantidad": 24,
+        "unidad": "barras",
+        "rubro_sugerido": "Metalurgia y Perfilería",
+        "rubro_confirmado": "Metalurgia y Perfilería",
+        "confianza_ia": 95,
+        "observaciones": ""
+      },
+      {
+        "id": "item_8",
+        "posicion": 8,
+        "descripcion": "Electrodos punta azul 2.5mm Conarco caja 5kg",
+        "cantidad": 15,
+        "unidad": "kg",
+        "rubro_sugerido": "Metalurgia y Perfilería",
+        "rubro_confirmado": "Metalurgia y Perfilería",
+        "confianza_ia": 95,
+        "observaciones": ""
+      }
+    ],
+    "estado": "con_observaciones",
+    "estado_label": "Con Observaciones",
+    "presupuestos": [
+      {
+        "id": "pres_mx2hwj8y",
+        "proveedor": "Bulonera del Oeste S.R.L.",
+        "rubro": "Bulonería y Fijaciones",
+        "monto_total": 148500,
+        "moneda": "ARS",
+        "fecha_carga": "2026-11-29T23:53:50.962Z",
+        "subido_por": "Encargado de Compras",
+        "analisis_ia": {
+          "resumen": "La IA analizó 8 ítems solicitados. Se cotizó el 13%. Coincidentes: 0, Con diferencias: 1, Faltantes no cotizados: 7.",
+          "porcentaje_cotizado": 13,
+          "total_solicitado": 8,
+          "concordantes": [],
+          "diferencias": [
+            {
+              "item_id": "item_1",
+              "descripcion_solicitada": "Tornillos autoperforantes T1 10x3/4 hex con arandela",
+              "cantidad_solicitada": 1000,
+              "unidad_solicitada": "u",
+              "descripcion_cotizada": "Bulon hexagonal 1/2 x 2 con tuerca y arandela",
+              "cantidad_cotizada": 250,
+              "precio_unitario": null,
+              "precio_total": 86500,
+              "similitud": 50,
+              "estado": "DIFERENCIA_CANTIDAD",
+              "nota": "Difiere cantidad: solicitada 1000 vs cotizada 250"
+            }
+          ],
+          "faltantes": [
+            {
+              "item_id": "item_2",
+              "descripcion_solicitada": "Bulones hexagonales 1/2 x 2 pulg con tuerca y arandela grower",
+              "cantidad_solicitada": 250,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_3",
+              "descripcion_solicitada": "Varilla roscada cincada 3/8 x 1m",
+              "cantidad_solicitada": 20,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_4",
+              "descripcion_solicitada": "Cable unipolar 4mm Normalizado IRAM antillama",
+              "cantidad_solicitada": 300,
+              "unidad_solicitada": "m",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_5",
+              "descripcion_solicitada": "Termomagnetica bipolar Schneider Electric 25A",
+              "cantidad_solicitada": 8,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_6",
+              "descripcion_solicitada": "Disyuntor diferencial bipolar 40A 30mA Schneider",
+              "cantidad_solicitada": 2,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_7",
+              "descripcion_solicitada": "Tubo estructural 40x40 espesor 1.6mm barra 6m",
+              "cantidad_solicitada": 24,
+              "unidad_solicitada": "barras",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_8",
+              "descripcion_solicitada": "Electrodos punta azul 2.5mm Conarco caja 5kg",
+              "cantidad_solicitada": 15,
+              "unidad_solicitada": "kg",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            }
+          ],
+          "extras": [
+            {
+              "descripcion": "Tornillo autoperforante T1 10x3/4 hex",
+              "cantidad": 1000,
+              "precio_total": 62000,
+              "estado": "ITEM_EXTRA",
+              "nota": "Ítem agregado por el proveedor no contemplado en la lista original."
+            }
+          ],
+          "cotejo_completo": [
+            {
+              "item_id": "item_1",
+              "descripcion_solicitada": "Tornillos autoperforantes T1 10x3/4 hex con arandela",
+              "cantidad_solicitada": 1000,
+              "unidad_solicitada": "u",
+              "descripcion_cotizada": "Bulon hexagonal 1/2 x 2 con tuerca y arandela",
+              "cantidad_cotizada": 250,
+              "precio_unitario": null,
+              "precio_total": 86500,
+              "similitud": 50,
+              "estado": "DIFERENCIA_CANTIDAD",
+              "nota": "Difiere cantidad: solicitada 1000 vs cotizada 250"
+            },
+            {
+              "item_id": "item_2",
+              "descripcion_solicitada": "Bulones hexagonales 1/2 x 2 pulg con tuerca y arandela grower",
+              "cantidad_solicitada": 250,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_3",
+              "descripcion_solicitada": "Varilla roscada cincada 3/8 x 1m",
+              "cantidad_solicitada": 20,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_4",
+              "descripcion_solicitada": "Cable unipolar 4mm Normalizado IRAM antillama",
+              "cantidad_solicitada": 300,
+              "unidad_solicitada": "m",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_5",
+              "descripcion_solicitada": "Termomagnetica bipolar Schneider Electric 25A",
+              "cantidad_solicitada": 8,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_6",
+              "descripcion_solicitada": "Disyuntor diferencial bipolar 40A 30mA Schneider",
+              "cantidad_solicitada": 2,
+              "unidad_solicitada": "u",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_7",
+              "descripcion_solicitada": "Tubo estructural 40x40 espesor 1.6mm barra 6m",
+              "cantidad_solicitada": 24,
+              "unidad_solicitada": "barras",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            },
+            {
+              "item_id": "item_8",
+              "descripcion_solicitada": "Electrodos punta azul 2.5mm Conarco caja 5kg",
+              "cantidad_solicitada": 15,
+              "unidad_solicitada": "kg",
+              "estado": "FALTANTE",
+              "nota": "No figura en el presupuesto del proveedor. Cotizar en proveedor alternativo."
+            }
+          ],
+          "timestamp": "2026-11-29T23:53:50.962Z"
+        }
+      }
+    ],
+    "archivos_proveedores": [],
+    "created_by": {
+      "id": "u_solicita_1",
+      "name": "Juan Solicitante (Obras)",
+      "email": "solicitante@celltrex.com",
+      "role": "solicitante"
+    },
+    "created_at": "2026-11-29T23:53:50.943Z",
+    "updated_at": "2026-11-30T00:50:29.502Z",
+    "historial_cambios": [
+      {
+        "id": "hist_mx2jxdkv",
+        "fecha": "2026-11-30T00:50:29.503Z",
+        "usuario_nombre": "Juan Solicitante (Obras)",
+        "usuario_rol": "solicitante",
+        "accion": "Cambio de Estado a: Con Observaciones",
+        "detalle": "Estado cambiado de \"Presupuestado (Pendiente Aprobación)\" a \"Con Observaciones\". Motivo/Observación: \"Comprar unicamente buloneria y cables por el momento\" [Archivo adjunto de ajuste: \"ejemplo_pedido_materiales.csv\"]"
+      },
+      {
+        "id": "hist_mx2jj5g5",
+        "fecha": "2026-11-30T00:39:25.781Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Cambio de Estado a: Presupuestado (Pendiente Aprobación)",
+        "detalle": "Estado cambiado de \"Presupuesto Rechazado\" a \"Presupuestado (Pendiente Aprobación)\". Motivo/Observación: \"Re-enviado para revisión de presupuesto\""
+      },
+      {
+        "id": "hist_mx2jiycf",
+        "fecha": "2026-11-30T00:39:16.575Z",
+        "usuario_nombre": "Juan Solicitante (Obras)",
+        "usuario_rol": "solicitante",
+        "accion": "Cambio de Estado a: Presupuesto Rechazado",
+        "detalle": "Estado cambiado de \"Retirado (Finalizado)\" a \"Presupuesto Rechazado\". Motivo/Observación: \"Precio unitario de bulones excede el estimado en un 40%\""
+      },
+      {
+        "id": "hist_mx2jipjo",
+        "fecha": "2026-11-30T00:39:05.172Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Cambio de Estado a: Retirado (Finalizado)",
+        "detalle": "Estado cambiado de \"Listo para Retirar\" a \"Retirado (Finalizado)\". Motivo/Observación: \"Materiales retirados del proveedor\""
+      },
+      {
+        "id": "hist_mx2jde2x",
+        "fecha": "2026-11-30T00:34:57.033Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Cambio de Estado a: Listo para Retirar",
+        "detalle": "Estado cambiado de \"En Preparación\" a \"Listo para Retirar\". Motivo/Observación: \"Materiales empaquetados y listos para retiro en Bulonera del Oeste\""
+      },
+      {
+        "id": "hist_mx2jd8ns",
+        "fecha": "2026-11-30T00:34:50.008Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Cambio de Estado a: En Preparación",
+        "detalle": "Estado cambiado de \"Presupuestado (Pendiente Aprobación)\" a \"En Preparación\". Motivo/Observación: \"Proveedor preparando materiales\""
+      },
+      {
+        "id": "hist_mx2hwja4",
+        "fecha": "2026-11-29T23:53:51.004Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Cambio de Estado a: Presupuestado (Pendiente Aprobación)",
+        "detalle": "Estado cambiado de \"Nueva Solicitud\" a \"Presupuestado (Pendiente Aprobación)\". Motivo/Observación: \"Cotización recibida de Bulonera del Oeste. Faltó varilla roscada.\""
+      },
+      {
+        "id": "hist_mx2hwj8y",
+        "fecha": "2026-11-29T23:53:50.962Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "accion": "Carga de Presupuesto",
+        "detalle": "Se cargó presupuesto de \"Bulonera del Oeste S.R.L.\" (ARS 148500). Cotejo IA: 13% de materiales cotizados."
+      },
+      {
+        "id": "hist_1",
+        "fecha": "2026-11-29T23:53:50.943Z",
+        "usuario_nombre": "Juan Solicitante (Obras)",
+        "usuario_rol": "solicitante",
+        "accion": "Creación de Solicitud",
+        "detalle": "Solicitud creada con 8 materiales para el sitio \"Obra Pilar - Depósito Norte\"."
+      }
+    ],
+    "comentarios": [
+      {
+        "id": "com_mx2hwja4",
+        "fecha": "2026-11-29T23:53:51.004Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "mensaje": "Cotización recibida de Bulonera del Oeste. Faltó varilla roscada.",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jd8ns",
+        "fecha": "2026-11-30T00:34:50.008Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "mensaje": "Proveedor preparando materiales",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jde2x",
+        "fecha": "2026-11-30T00:34:57.033Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "mensaje": "Materiales empaquetados y listos para retiro en Bulonera del Oeste",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jipjo",
+        "fecha": "2026-11-30T00:39:05.172Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "mensaje": "Materiales retirados del proveedor",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jiycf",
+        "fecha": "2026-11-30T00:39:16.575Z",
+        "usuario_nombre": "Juan Solicitante (Obras)",
+        "usuario_rol": "solicitante",
+        "mensaje": "Precio unitario de bulones excede el estimado en un 40%",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jj5g5",
+        "fecha": "2026-11-30T00:39:25.781Z",
+        "usuario_nombre": "Encargado de Compras",
+        "usuario_rol": "compras",
+        "mensaje": "Re-enviado para revisión de presupuesto",
+        "tipo": "estado"
+      },
+      {
+        "id": "com_mx2jxdkv",
+        "fecha": "2026-11-30T00:50:29.503Z",
+        "usuario_nombre": "Juan Solicitante (Obras)",
+        "usuario_rol": "solicitante",
+        "mensaje": "Comprar unicamente buloneria y cables por el momento (Adjuntó: ejemplo_pedido_materiales.csv)",
+        "archivo": {
+          "filename": "1795999829478-505605323-ejemplo_pedido_materiales.csv",
+          "originalname": "ejemplo_pedido_materiales.csv",
+          "size": 879,
+          "mimetype": "application/octet-stream",
+          "url": "/uploads/compras/1795999829478-505605323-ejemplo_pedido_materiales.csv",
+          "subido_el": "2026-11-30T00:50:29.484Z"
+        },
+        "tipo": "estado"
+      }
+    ],
+    "archivos_observaciones": [
+      {
+        "filename": "1795999829478-505605323-ejemplo_pedido_materiales.csv",
+        "originalname": "ejemplo_pedido_materiales.csv",
+        "size": 879,
+        "mimetype": "application/octet-stream",
+        "url": "/uploads/compras/1795999829478-505605323-ejemplo_pedido_materiales.csv",
+        "subido_el": "2026-11-30T00:50:29.484Z"
+      }
+    ],
+    "archivo_ajuste_solicitante": {
+      "filename": "1795999829478-505605323-ejemplo_pedido_materiales.csv",
+      "originalname": "ejemplo_pedido_materiales.csv",
+      "size": 879,
+      "mimetype": "application/octet-stream",
+      "url": "/uploads/compras/1795999829478-505605323-ejemplo_pedido_materiales.csv",
+      "subido_el": "2026-11-30T00:50:29.484Z"
+    }
+  }
+]

@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Módulo de Compras Celltrex S.A. -->
+  <link rel="stylesheet" href="compras_styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #0E4D5D;
@@ -2102,6 +2105,11 @@
       cursor: pointer;
     }
 
+    /* Ocultar botón superior "Nueva Tarjeta" cuando se está en el módulo de Compras Celltrex */
+    body.view-compras #btnOpenNewCard {
+      display: none !important;
+    }
+
     /* ==========================================
        CELLTREX LOGIN SCREEN
     ========================================== */
@@ -2604,11 +2612,19 @@
             <line x1="5" y1="12" x2="19" y2="12"></line>
             <polyline points="12 5 19 12 12 19"></polyline>
           </svg>
-        </button>
-
-        <div style="margin-top:16px; text-align:center; font-size:0.75rem; color:#94A3B8; background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
-          👑 Administrador por defecto: <strong style="color:#38BDF8;">administracion@celltrex.com</strong><br/>
-          <span style="color:#64748B;">Clave: <strong style="color:#E2E8F0;">celltrex2026</strong></span>
+        <div style="margin-top:16px; display:flex; flex-direction:column; gap:8px;">
+          <div style="text-align:center; font-size:0.75rem; font-weight:700; color:#94A3B8; text-transform:uppercase; letter-spacing:0.5px;">Acceso Rápido por Rol:</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" onclick="document.getElementById('loginEmail').value='compras@celltrex.com'; document.getElementById('loginPassword').value='compras2026'; handleLoginSubmit();" style="background:rgba(0,168,181,0.15); border:1px solid #00A8B5; color:#E0F7FA; padding:8px; border-radius:8px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+              🛒 Encargado Compras
+            </button>
+            <button type="button" onclick="document.getElementById('loginEmail').value='solicitante@celltrex.com'; document.getElementById('loginPassword').value='solicita2026'; handleLoginSubmit();" style="background:rgba(245,158,11,0.15); border:1px solid #F59E0B; color:#FEF3C7; padding:8px; border-radius:8px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+              👷 Solicitante Obras
+            </button>
+          </div>
+          <button type="button" onclick="document.getElementById('loginEmail').value='administracion@celltrex.com'; document.getElementById('loginPassword').value='celltrex2026'; handleLoginSubmit();" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.15); color:#CBD5E1; padding:6px; border-radius:8px; font-size:0.75rem; cursor:pointer;">
+            👑 Administración General (celltrex2026)
+          </button>
         </div>
       </form>
     </div>
@@ -3417,6 +3433,7 @@ CREATE TABLE card_attachments (
                 <tr style="border-bottom:2px solid #E2E8F0; text-align:left; color:#64748B; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">
                   <th style="padding:10px 12px;">Usuario</th>
                   <th style="padding:10px 12px;">Rol / Nivel</th>
+                  <th style="padding:10px 12px;">Proceso Asignado</th>
                   <th style="padding:10px 12px;">Tableros Autorizados</th>
                   <th style="padding:10px 12px;">Estado</th>
                   <th style="padding:10px 12px; text-align:right;">Acciones</th>
@@ -3459,7 +3476,7 @@ CREATE TABLE card_attachments (
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:16px; margin-bottom:16px;">
               <div>
                 <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
                   Contraseña <span id="userFormPasswordHint" style="font-weight:400; color:#64748B;">*</span>
@@ -3475,9 +3492,22 @@ CREATE TABLE card_attachments (
                   Rol y Nivel de Acceso *
                 </label>
                 <select id="userFormRole" class="input-text" style="width:100%;" onchange="handleUserRoleChange()">
-                  <option value="operator">Operador (Crear, editar y mover tarjetas en tableros permitidos)</option>
-                  <option value="admin">Administrador (Acceso total al sistema y administración de usuarios)</option>
-                  <option value="viewer">Solo Lectura (Visualizar y exportar datos, sin editar)</option>
+                  <option value="solicitante">👷 Solicitante de Materiales</option>
+                  <option value="compras">🛒 Encargado de Compras</option>
+                  <option value="operator">⚡ Operador de Tableros</option>
+                  <option value="admin">👑 Administrador</option>
+                  <option value="viewer">👁️ Solo Lectura</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
+                  Proceso Asignado *
+                </label>
+                <select id="userFormProceso" class="input-text" style="width:100%;">
+                  <option value="TODOS">🌐 Ambos / General</option>
+                  <option value="CLARO">🔴 Proceso CLARO</option>
+                  <option value="TECO">🔵 Proceso TECO</option>
                 </select>
               </div>
             </div>
@@ -9888,6 +9918,24 @@ CREATE TABLE card_attachments (
           loginScreen.classList.remove('active');
           loginScreen.style.display = 'none';
         }
+
+        // Sincronizar Módulo de Compras Celltrex
+        if (window.CelltrexCompras) {
+          if (typeof window.CelltrexCompras.init === 'function') window.CelltrexCompras.init(user);
+          if (user.role === 'compras' || user.role === 'solicitante') {
+            setTimeout(() => {
+              if (typeof window.CelltrexCompras.switchView === 'function') {
+                window.CelltrexCompras.switchView('compras');
+              }
+            }, 150);
+          } else {
+            setTimeout(() => {
+              if (typeof window.CelltrexCompras.switchView === 'function') {
+                window.CelltrexCompras.switchView('kanban');
+              }
+            }, 150);
+          }
+        }
       } else {
         document.body.classList.remove('authenticated');
         if (badge) badge.style.display = 'none';
@@ -10060,8 +10108,8 @@ CREATE TABLE card_attachments (
 
     async function openUserAdminModal() {
       const user = getCurrentUser();
-      if (!user || user.role !== 'admin') {
-        showToast('⚠️ Acceso restringido. Solo administradores pueden gestionar usuarios.');
+      if (!user || (user.role !== 'admin' && user.role !== 'compras')) {
+        showToast('⚠️ Acceso restringido. Solo administradores o encargados de compras pueden gestionar usuarios.');
         return;
       }
       showUserAdminList();
@@ -10069,6 +10117,7 @@ CREATE TABLE card_attachments (
       if (modal) modal.classList.add('active');
       await loadUserAdminData();
     }
+    window.openUserAdminModal = openUserAdminModal;
 
     function closeUserAdminModal() {
       const modal = document.getElementById('modalUserAdmin');
@@ -10087,7 +10136,7 @@ CREATE TABLE card_attachments (
       const countEl = document.getElementById('lblUserAdminCount');
       if (!tbody) return;
 
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748B;">Cargando usuarios...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">Cargando usuarios...</td></tr>';
 
       try {
         const res = await fetch('/api/users');
@@ -10099,16 +10148,7 @@ CREATE TABLE card_attachments (
         }
       } catch (e) {
         console.warn('Error cargando usuarios desde API:', e);
-        userAdminList = [
-          {
-            id: 'admin_local',
-            name: 'Administración Celltrex',
-            email: 'administracion@celltrex.com',
-            role: 'admin',
-            allowed_boards: ['*'],
-            is_active: true
-          }
-        ];
+        userAdminList = [];
       }
 
       if (countEl) countEl.innerText = userAdminList.length;
@@ -10120,24 +10160,36 @@ CREATE TABLE card_attachments (
       if (!tbody) return;
 
       if (userAdminList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748B;">No hay usuarios registrados.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">No hay usuarios registrados.</td></tr>';
         return;
       }
 
       const roleLabels = {
         admin: { label: 'Administrador', class: 'admin', icon: '👑' },
-        operator: { label: 'Operador', class: 'operator', icon: '⚡' },
+        compras: { label: 'Encargado Compras', class: 'admin', icon: '🛒' },
+        solicitante: { label: 'Solicitante (Obras)', class: 'operator', icon: '👷' },
+        operator: { label: 'Operador Tableros', class: 'operator', icon: '⚡' },
         viewer: { label: 'Solo Lectura', class: 'viewer', icon: '👁️' }
       };
 
       tbody.innerHTML = '';
       userAdminList.forEach(u => {
         const tr = document.createElement('tr');
-        const rInfo = roleLabels[u.role] || roleLabels.operator;
+        const rInfo = roleLabels[u.role] || { label: u.role, class: 'operator', icon: '👤' };
+
+        let procesoHtml = '';
+        const proc = (u.proceso || 'TODOS').toUpperCase();
+        if (proc === 'CLARO') {
+          procesoHtml = '<span class="badge-status" style="background:#FFE4E6; color:#BE123C; border:1px solid #FDA4AF; font-weight:800; font-size:0.75rem;">🔴 CLARO</span>';
+        } else if (proc === 'TECO') {
+          procesoHtml = '<span class="badge-status" style="background:#DBEAFE; color:#1D4ED8; border:1px solid #93C5FD; font-weight:800; font-size:0.75rem;">🔵 TECO</span>';
+        } else {
+          procesoHtml = '<span class="badge-status" style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; font-weight:700; font-size:0.75rem;">🌐 TODOS</span>';
+        }
 
         let boardsHtml = '';
         const allowed = Array.isArray(u.allowed_boards) ? u.allowed_boards : ['*'];
-        if (u.role === 'admin' || allowed.includes('*')) {
+        if (u.role === 'admin' || u.role === 'compras' || allowed.includes('*')) {
           boardsHtml = '<span class="board-tag-pill" style="background:#EEF2FF; color:#4338CA; font-weight:700;">✨ Todos los Tableros</span>';
         } else if (allowed.length === 0) {
           boardsHtml = '<span class="board-tag-pill" style="background:#FEE2E2; color:#991B1B;">Sin tableros asignados</span>';
@@ -10165,6 +10217,9 @@ CREATE TABLE card_attachments (
           </td>
           <td>
             <span class="role-badge ${rInfo.class}">${rInfo.icon} ${rInfo.label}</span>
+          </td>
+          <td>
+            ${procesoHtml}
           </td>
           <td style="max-width:320px;">
             <div style="display:flex; flex-wrap:wrap; gap:2px;">
@@ -10203,14 +10258,15 @@ CREATE TABLE card_attachments (
       document.getElementById('userFormPassword').required = true;
       document.getElementById('userFormPasswordHint').innerText = '*';
       document.getElementById('userFormPasswordHelp').innerText = 'Mínimo 4 caracteres.';
-      document.getElementById('userFormRole').value = 'operator';
+      document.getElementById('userFormRole').value = 'solicitante';
+      document.getElementById('userFormProceso').value = 'CLARO';
       document.getElementById('userFormActive').checked = true;
-      document.getElementById('userFormAllBoards').checked = false;
+      document.getElementById('userFormAllBoards').checked = true;
       document.getElementById('userFormAllBoards').disabled = false;
 
       if (titleEl) titleEl.innerHTML = '➕ Registrar Nuevo Usuario';
 
-      renderBoardCheckboxesForUser([]);
+      renderBoardCheckboxesForUser(['*']);
       handleUserRoleChange();
 
       if (listView) listView.style.display = 'none';
@@ -10232,11 +10288,12 @@ CREATE TABLE card_attachments (
       document.getElementById('userFormPassword').required = false;
       document.getElementById('userFormPasswordHint').innerText = '(opcional)';
       document.getElementById('userFormPasswordHelp').innerText = 'Dejar vacío si no deseas modificar la contraseña.';
-      document.getElementById('userFormRole').value = user.role || 'operator';
+      document.getElementById('userFormRole').value = user.role || 'solicitante';
+      document.getElementById('userFormProceso').value = (user.proceso || 'TODOS').toUpperCase();
       document.getElementById('userFormActive').checked = user.is_active !== false;
 
       const allowed = Array.isArray(user.allowed_boards) ? user.allowed_boards : ['*'];
-      const hasAll = allowed.includes('*') || user.role === 'admin';
+      const hasAll = allowed.includes('*') || user.role === 'admin' || user.role === 'compras';
       document.getElementById('userFormAllBoards').checked = hasAll;
 
       if (titleEl) titleEl.innerHTML = `✏️ Editar Usuario: <span style="color:var(--accent);">${esc(user.name || user.email)}</span>`;
@@ -10283,7 +10340,7 @@ CREATE TABLE card_attachments (
       const allBoardsCb = document.getElementById('userFormAllBoards');
       const chks = document.querySelectorAll('.chk-user-board');
 
-      if (role === 'admin') {
+      if (role === 'admin' || role === 'compras') {
         if (allBoardsCb) {
           allBoardsCb.checked = true;
           allBoardsCb.disabled = true;
@@ -10321,8 +10378,9 @@ CREATE TABLE card_attachments (
       const email = document.getElementById('userFormEmail').value.trim().toLowerCase();
       const password = document.getElementById('userFormPassword').value.trim();
       const role = document.getElementById('userFormRole').value;
+      const proceso = (document.getElementById('userFormProceso')?.value || 'TODOS').toUpperCase();
       const isActive = document.getElementById('userFormActive').checked;
-      const allBoards = document.getElementById('userFormAllBoards').checked || role === 'admin';
+      const allBoards = document.getElementById('userFormAllBoards').checked || role === 'admin' || role === 'compras';
 
       if (!name || !email) {
         showToast('⚠️ Por favor completa el nombre y correo del usuario.');
@@ -10340,17 +10398,13 @@ CREATE TABLE card_attachments (
       } else {
         const checkedBoxes = Array.from(document.querySelectorAll('.chk-user-board:checked'));
         allowedBoards = checkedBoxes.map(cb => cb.value);
-        if (allowedBoards.length === 0) {
-          if (!confirm('No seleccionaste ningún tablero para este usuario. No podrá acceder a ningún tablero operativo. ¿Deseas guardar de todos modos?')) {
-            return;
-          }
-        }
       }
 
       const payload = {
         name,
         email,
         role,
+        proceso,
         allowed_boards: allowedBoards,
         is_active: isActive
       };
@@ -10679,5 +10733,7 @@ CREATE TABLE card_attachments (
 
     });
   </script>
+  <!-- Cliente Módulo de Compras Celltrex -->
+  <script src="compras_client.js"></script>
 </body>
 </html>

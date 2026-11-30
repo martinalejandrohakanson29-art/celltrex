@@ -1,0 +1,32 @@
+[
+  {
+    "id": "sitio_pilar",
+    "name": "Obra Pilar - Depósito Norte",
+    "color": "#00A8B5"
+  },
+  {
+    "id": "sitio_zarate",
+    "name": "Planta Industrial Zárate",
+    "color": "#0E4D5D"
+  },
+  {
+    "id": "sitio_tigre",
+    "name": "Sitio Telecomunicaciones Tigre",
+    "color": "#E65100"
+  },
+  {
+    "id": "sitio_pto_madero",
+    "name": "Obra Madero Celltrex",
+    "color": "#2E7D32"
+  },
+  {
+    "id": "sitio_central",
+    "name": "Depósito Central San Martín",
+    "color": "#5E35B1"
+  },
+  {
+    "id": "sitio_rosario",
+    "name": "Sitio Antenas Rosario",
+    "color": "#C2185B"
+  }
+]

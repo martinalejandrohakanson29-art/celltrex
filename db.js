@@ -77,7 +77,7 @@ async function ensureLocalPostgres(port = 5432) {
     process.once('SIGINT', cleanup);
     process.once('SIGTERM', cleanup);
   } catch (err) {
-    console.warn('⚠️  [DB] No se pudo iniciar PostgreSQL embebido:', err.message);
+    console.warn('⚠️  [DB] No se pudo iniciar PostgreSQL embebido:', err ? (err.message || String(err)) : 'Fallo de dependencias nativas');
   }
 }
 
@@ -287,7 +287,10 @@ async function initDatabase() {
 
     return true;
   } catch (err) {
-    console.error('❌ [DB] Error al inicializar PostgreSQL:', err.message);
+    console.error('❌ [DB] Error al inicializar PostgreSQL:', err ? (err.message || String(err)) : err);
+    isConnected = false;
+    pool = null;
+    console.log('ℹ️  [DB] Cambiando automáticamente a modo Standalone / JSON.');
     return false;
   } finally {
     if (client) client.release();

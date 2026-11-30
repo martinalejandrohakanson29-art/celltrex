@@ -1,0 +1,90 @@
+[
+  {
+    "id": "notif_mx2jxdkv_0ezj",
+    "titulo": "Aprobado con Observaciones y Planilla: SOL-2026-001",
+    "mensaje": "Juan Solicitante (Obras) aprobó con observaciones y adjuntó planilla ajustada (ejemplo_pedido_materiales.csv): \"Comprar unicamente buloneria y cables por el momento\"",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_role": "compras",
+    "icon": "📎",
+    "created_by": "Juan Solicitante (Obras)",
+    "created_at": "2026-11-30T00:50:29.503Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2jj5g5_pwqc",
+    "titulo": "Presupuesto listo para revisar: SOL-2026-001",
+    "mensaje": "Se cargaron las cotizaciones de materiales para \"Obra Pilar - Depósito Norte\". Por favor revísalas y apruébalas.",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_email": "solicitante@celltrex.com",
+    "icon": "📋",
+    "created_by": "Encargado de Compras",
+    "created_at": "2026-11-30T00:39:25.781Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2jiycf_tpv7",
+    "titulo": "Presupuesto Rechazado: SOL-2026-001",
+    "mensaje": "Juan Solicitante (Obras) rechazó el presupuesto para \"Obra Pilar - Depósito Norte\". Motivo: \"Precio unitario de bulones excede el estimado en un 40%\"",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_role": "compras",
+    "icon": "❌",
+    "created_by": "Juan Solicitante (Obras)",
+    "created_at": "2026-11-30T00:39:16.575Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2jipjo_41nv",
+    "titulo": "Materiales Retirados: SOL-2026-001",
+    "mensaje": "Los materiales para \"Obra Pilar - Depósito Norte\" fueron retirados del proveedor. Circuito completado con éxito.",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_email": "solicitante@celltrex.com",
+    "icon": "🏁",
+    "created_by": "Encargado de Compras",
+    "created_at": "2026-11-30T00:39:05.172Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2jde2x_myml",
+    "titulo": "¡Materiales listos para retirar! SOL-2026-001",
+    "mensaje": "Los materiales para \"Obra Pilar - Depósito Norte\" ya están listos para ser retirados en el proveedor.",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_email": "solicitante@celltrex.com",
+    "icon": "🚚",
+    "created_by": "Encargado de Compras",
+    "created_at": "2026-11-30T00:34:57.033Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2jd8ns_k967",
+    "titulo": "Materiales en Preparación: SOL-2026-001",
+    "mensaje": "El proveedor ya se encuentra preparando los materiales para \"Obra Pilar - Depósito Norte\". Te avisaremos cuando estén listos para retirar.",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_email": "solicitante@celltrex.com",
+    "icon": "📦",
+    "created_by": "Encargado de Compras",
+    "created_at": "2026-11-30T00:34:50.008Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2hwja4_0b2w",
+    "titulo": "Presupuesto listo para revisar: SOL-2026-001",
+    "mensaje": "Se cargaron las cotizaciones de materiales para \"Obra Pilar - Depósito Norte\". Por favor revísalas y apruébalas.",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_email": "solicitante@celltrex.com",
+    "icon": "📋",
+    "created_by": "Encargado de Compras",
+    "created_at": "2026-11-29T23:53:51.004Z",
+    "leida": false
+  },
+  {
+    "id": "notif_mx2hwj8g_4xwr",
+    "titulo": "Nueva Solicitud de Materiales: SOL-2026-001",
+    "mensaje": "Juan Solicitante (Obras) cargó 8 materiales para \"Obra Pilar - Depósito Norte\".",
+    "solicitud_id": "sol_mx2hwj8c_nx32",
+    "target_role": "compras",
+    "icon": "🛒",
+    "created_by": "Juan Solicitante (Obras)",
+    "created_at": "2026-11-29T23:53:50.945Z",
+    "leida": false
+  }
+]

@@ -39,6 +39,10 @@ app.use('/uploads', express.static(uploadDir));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use(express.static(__dirname));
 
+// Módulo de Compras Celltrex S.A.
+const comprasRoutes = require('./compras_routes');
+app.use('/api/compras', comprasRoutes);
+
 // Healthcheck para Coolify
 app.get('/health', (req, res) => {
   res.json({
@@ -682,16 +686,51 @@ const USERS_FALLBACK_FILE = path.join(__dirname, 'users.json');
 function getFallbackUsers() {
   if (fs.existsSync(USERS_FALLBACK_FILE)) {
     try {
-      return JSON.parse(fs.readFileSync(USERS_FALLBACK_FILE, 'utf8'));
+      const existing = JSON.parse(fs.readFileSync(USERS_FALLBACK_FILE, 'utf8'));
+      if (Array.isArray(existing) && existing.length > 0) return existing;
     } catch(e) {}
   }
   const defaultUsers = [
+    {
+      id: 'u_compras_default',
+      name: 'Encargado de Compras',
+      email: 'compras@celltrex.com',
+      password: 'compras2026',
+      role: 'compras',
+      proceso: 'TODOS',
+      allowed_boards: ['*'],
+      is_active: true,
+      created_at: new Date().toISOString()
+    },
+    {
+      id: 'u_solicita_claro_default',
+      name: 'Juan Solicitante (Claro)',
+      email: 'solicitante@celltrex.com',
+      password: 'solicita2026',
+      role: 'solicitante',
+      proceso: 'CLARO',
+      allowed_boards: ['*'],
+      is_active: true,
+      created_at: new Date().toISOString()
+    },
+    {
+      id: 'u_solicita_teco_default',
+      name: 'Carlos Solicitante (Teco)',
+      email: 'solicitante.teco@celltrex.com',
+      password: 'solicita2026',
+      role: 'solicitante',
+      proceso: 'TECO',
+      allowed_boards: ['*'],
+      is_active: true,
+      created_at: new Date().toISOString()
+    },
     {
       id: 'u_admin_default',
       name: 'Administración Celltrex',
       email: 'administracion@celltrex.com',
       password: 'celltrex2026',
       role: 'admin',
+      proceso: 'TODOS',
       allowed_boards: ['*'],
       is_active: true,
       created_at: new Date().toISOString()
@@ -796,7 +835,7 @@ app.get('/api/users', async (req, res) => {
 
 // 3. Crear usuario
 app.post('/api/users', async (req, res) => {
-  const { name, email, password, role, allowed_boards, is_active } = req.body;
+  const { name, email, password, role, proceso, allowed_boards, is_active } = req.body;
   if (!name || !email || !password) {
     return res.status(400).json({ success: false, error: 'Nombre, email y contraseña son obligatorios' });
   }
@@ -804,6 +843,7 @@ app.post('/api/users', async (req, res) => {
   const cleanEmail = email.trim().toLowerCase();
   const cleanPass = String(password).trim();
   const userRole = role || 'operator';
+  const userProceso = (proceso || 'TODOS').toUpperCase();
   const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
   const activeState = is_active !== false;
 
@@ -818,6 +858,7 @@ app.post('/api/users', async (req, res) => {
       email: cleanEmail,
       password: cleanPass,
       role: userRole,
+      proceso: userProceso,
       allowed_boards: boardsList,
       is_active: activeState,
       created_at: new Date().toISOString()
@@ -843,6 +884,7 @@ app.post('/api/users', async (req, res) => {
     );
 
     const created = r.rows[0];
+    created.proceso = userProceso;
     created.allowed_boards = typeof created.allowed_boards === 'string' ? JSON.parse(created.allowed_boards) : created.allowed_boards;
     res.json({ success: true, source: 'postgresql', data: created });
   } catch (err) {
@@ -854,7 +896,7 @@ app.post('/api/users', async (req, res) => {
 // 4. Actualizar usuario
 app.put('/api/users/:id', async (req, res) => {
   const { id } = req.params;
-  const { name, email, password, role, allowed_boards, is_active } = req.body;
+  const { name, email, password, role, proceso, allowed_boards, is_active } = req.body;
 
   const cleanEmail = email ? email.trim().toLowerCase() : null;
   const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
@@ -868,6 +910,7 @@ app.put('/api/users/:id', async (req, res) => {
     if (cleanEmail) users[idx].email = cleanEmail;
     if (password && String(password).trim()) users[idx].password = String(password).trim();
     if (role) users[idx].role = role;
+    if (proceso) users[idx].proceso = proceso.toUpperCase();
     if (allowed_boards !== undefined) users[idx].allowed_boards = boardsList;
     if (is_active !== undefined) users[idx].is_active = !!is_active;
 
