@@ -15,7 +15,9 @@ const DICCIONARIO_RUBROS = {
     'prensacable', 'canaleta', 'caño corrugado', 'caja de paso', 'bornera',
     'enchufe', 'toma', 'tecla', 'interruptor', 'lampara', 'led', 'reflector',
     'fusible', 'riel din', 'aislante', 'cinta aisladora', 'transformador',
-    'contactor', 'rele', 'tablero electrico', 'jabalina', 'puesta a tierra'
+    'contactor', 'rele', 'tablero electrico', 'jabalina', 'puesta a tierra',
+    'tuflex', 'rj45', 'precinto', 'terminal', 'termocontraible', 'ctap',
+    'capuchon', 'conector', 'conect.', 'grasa grafitada'
   ],
   'Bulonería y Fijaciones': [
     'bulon', 'bulones', 'tornillo', 'tornillos', 'tuerca', 'tuercas', 'arandela',

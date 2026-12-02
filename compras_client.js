@@ -1409,27 +1409,47 @@
 
         const toSafeRow = (row) => Array.from(row || [], c => String(c ?? '').trim());
 
-        // Detectar fila de encabezados (buscar hasta las primeras 20 filas)
+        // Detectar fila de encabezados por puntaje (buscar hasta las primeras 25 filas)
+        // Evita confundir títulos como "MAESTRO DE MATERIALES LOCALES" con la fila real de columnas
         const items = [];
         let headerRowIdx = -1;
+        let bestHeaderScore = 0;
 
-        for (let i = 0; i < Math.min(20, rows.length); i++) {
+        const isDescHeader = (c) => {
+          if (!c || c.length > 35) return false;
+          if (c.includes('maestro de') || c.includes('listado de') || c.includes('planilla de')) return false;
+          return (
+            c.includes('descripcion') ||
+            c.includes('detalle') ||
+            c.includes('articulo') ||
+            c.includes('producto') ||
+            c.includes('insumo') ||
+            c === 'material' ||
+            c === 'materiales' ||
+            c === 'concepto'
+          );
+        };
+        const isCantHeader = (c) => Boolean(c && c.length <= 25 && (c.includes('cant') || c === 'qty' || c === 'q'));
+        const isUnidHeader = (c) => Boolean(c && c.length <= 25 && (c.includes('unidad') || c === 'un' || c === 'u' || c === 'um' || c === 'u.m.' || c.includes('medida')));
+        const isMetaHeader = (c) => Boolean(c && c.length <= 25 && (c === 'item' || c === 'codigo' || c.includes('codigo') || c === 'nro' || c === '#'));
+
+        for (let i = 0; i < Math.min(25, rows.length); i++) {
           const rNorm = toSafeRow(rows[i]).map(normCell);
-          if (rNorm.some(c =>
-            c && (
-              c.includes('material') ||
-              c.includes('descripcion') ||
-              c.includes('detalle') ||
-              c.includes('articulo') ||
-              c.includes('producto') ||
-              c.includes('insumo') ||
-              c === 'item' ||
-              c === 'concepto'
-            )
-          )) {
+          let score = 0;
+          if (rNorm.some(isDescHeader)) score += 3;
+          if (rNorm.some(isCantHeader)) score += 3;
+          if (rNorm.some(isUnidHeader)) score += 2;
+          if (rNorm.some(isMetaHeader)) score += 1;
+
+          if (score > bestHeaderScore) {
+            bestHeaderScore = score;
             headerRowIdx = i;
-            break;
           }
+        }
+
+        // Exigir al menos puntaje 3 (ej: descripción o cantidad) para considerar fila de encabezados
+        if (bestHeaderScore < 3) {
+          headerRowIdx = -1;
         }
 
         let descCol = -1;
@@ -1439,22 +1459,12 @@
 
         if (headerRowIdx !== -1) {
           const headers = toSafeRow(rows[headerRowIdx]).map(normCell);
-          descCol = headers.findIndex(c =>
-            c && (
-              c.includes('descripcion') ||
-              c.includes('material') ||
-              c.includes('detalle') ||
-              c.includes('articulo') ||
-              c.includes('producto') ||
-              c.includes('insumo') ||
-              c === 'concepto'
-            )
-          );
+          descCol = headers.findIndex(isDescHeader);
           if (descCol === -1) {
-            descCol = headers.findIndex(c => c && (c.includes('item') || c.includes('nombre')));
+            descCol = headers.findIndex(c => c && c.length <= 30 && (c.includes('material') || c.includes('item') || c.includes('nombre')));
           }
-          cantCol = headers.findIndex(c => c && (c.includes('cant') || c === 'qty' || c === 'q'));
-          unidCol = headers.findIndex(c => c && (c.includes('unidad') || c === 'un' || c === 'u' || c === 'um' || c === 'u.m.' || c.includes('medida')));
+          cantCol = headers.findIndex(isCantHeader);
+          unidCol = headers.findIndex(isUnidHeader);
           startRowIdx = headerRowIdx + 1;
         } else {
           // Sin encabezado explícito: buscar primera fila con contenido real
@@ -1462,7 +1472,6 @@
             const safe = toSafeRow(rows[i]);
             if (safe.some(c => c.length > 0)) {
               startRowIdx = i;
-              // Detectar primera columna con texto descriptivo y primera con número
               descCol = safe.findIndex(c => /[a-zA-ZáéíóúñÁÉÍÓÚÑ]{2,}/.test(c));
               cantCol = safe.findIndex((c, idx) => idx !== descCol && /^\d+(?:[.,]\d+)?$/.test(c));
               break;
@@ -1484,11 +1493,16 @@
           const safeRow = toSafeRow(rows[i]);
           if (safeRow.length === 0 || safeRow.every(c => !c)) continue;
 
-          const desc = String(safeRow[descCol] || '').trim();
+          // Limpiar caracteres de control raros que a veces traen los Excel
+          const desc = String(safeRow[descCol] || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
           if (!desc) continue;
+
+          // Ignorar filas donde la descripción es solo un número (ej: fila de conteo =COUNTA -> "48")
+          if (!/[a-zA-ZáéíóúñÁÉÍÓÚÑ]{2,}/.test(desc)) continue;
+
           // Ignorar filas de totales o subtotales al pie
           const descNorm = normCell(desc);
-          if (/^(total|subtotal|iva|observaciones|firma|fecha)$/.test(descNorm)) continue;
+          if (/^(total|subtotal|iva|observaciones|firma|fecha|sitio)$/.test(descNorm)) continue;
 
           const cant = parseNum(safeRow[cantCol]);
           const rawUnid = unidCol !== -1 ? String(safeRow[unidCol] || '').trim() : '';
@@ -1522,17 +1536,17 @@
 
   // Clasificación rápida en cliente para previsualización inmediata
   function clasificarRubroLocal(desc) {
-    const d = (desc || '').toLowerCase();
-    if (d.includes('cable') || d.includes('termica') || d.includes('corrugado') || d.includes('canaleta') || d.includes('enchufe') || d.includes('led') || d.includes('cinta aisl')) {
+    const d = (desc || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (d.includes('cable') || d.includes('termica') || d.includes('corrugado') || d.includes('canaleta') || d.includes('enchufe') || d.includes('led') || d.includes('cinta aisl') || d.includes('tuflex') || d.includes('tuf') || d.includes('rj45') || d.includes('capuchon') || d.includes('conect') || d.includes('ctap') || d.includes('precinto') || d.includes('terminal') || d.includes('termocontraible') || d.includes('grasa grafitada')) {
       return 'Materiales Eléctricos';
     }
     if (d.includes('bulon') || d.includes('tornillo') || d.includes('tuerca') || d.includes('arandela') || d.includes('grower') || d.includes('tarugo') || d.includes('varilla')) {
       return 'Bulonería y Fijaciones';
     }
-    if (d.includes('pintura') || d.includes('latex') || d.includes('esmalte') || d.includes('thinner') || d.includes('antioxido') || d.includes('pincel')) {
+    if (d.includes('pintura') || d.includes('latex') || d.includes('esmalte') || d.includes('thinner') || d.includes('antioxido') || d.includes('pincel') || d.includes('aerosol') || d.includes('silicona')) {
       return 'Pinturería y Acabados';
     }
-    if (d.includes('hierro') || d.includes('chapa') || d.includes('perfil') || d.includes('tubo') || d.includes('caño') || d.includes('electrodo')) {
+    if (d.includes('hierro') || d.includes('chapa') || d.includes('perfil') || d.includes('tubo') || d.includes('cano') || d.includes('electrodo') || d.includes('planchuela') || d.includes('angulo')) {
       return 'Metalurgia y Perfilería';
     }
     return 'Varios / General';
@@ -2675,18 +2689,21 @@
         const toSafeRow = (row) => Array.from(row || [], c => String(c ?? '').trim());
 
         let headerRowIdx = 0;
-        for (let i = 0; i < Math.min(15, rows.length); i++) {
+        let bestScore = 0;
+        for (let i = 0; i < Math.min(25, rows.length); i++) {
           const rNorm = toSafeRow(rows[i]).map(normCell);
-          if (rNorm.some(c => c && (c.includes('material') || c.includes('desc') || c.includes('articulo') || c.includes('item')))) {
-            headerRowIdx = i;
-            break;
-          }
+          let score = 0;
+          if (rNorm.some(c => c && c.length <= 35 && !c.includes('maestro de') && (c.includes('desc') || c.includes('articulo') || c === 'material' || c === 'materiales'))) score += 3;
+          if (rNorm.some(c => c && c.length <= 25 && (c.includes('cant') || c.includes('stock')))) score += 3;
+          if (rNorm.some(c => c && c.length <= 25 && (c.includes('unid') || c === 'un' || c === 'um'))) score += 2;
+          if (score > bestScore) { bestScore = score; headerRowIdx = i; }
         }
         const headers = toSafeRow(rows[headerRowIdx]).map(normCell);
-        let descCol = headers.findIndex(c => c && (c.includes('material') || c.includes('desc') || c.includes('articulo') || c.includes('item')));
-        let cantCol = headers.findIndex(c => c && (c.includes('cant') || c.includes('stock')));
-        let unidCol = headers.findIndex(c => c && (c.includes('unid') || c === 'un' || c === 'um'));
-        let ubicCol = headers.findIndex(c => c && (c.includes('ubic') || c.includes('estant')));
+        let descCol = headers.findIndex(c => c && c.length <= 35 && !c.includes('maestro de') && (c.includes('desc') || c.includes('articulo') || c === 'material' || c === 'materiales'));
+        if (descCol === -1) descCol = headers.findIndex(c => c && c.length <= 30 && (c.includes('material') || c.includes('item')));
+        let cantCol = headers.findIndex(c => c && c.length <= 25 && (c.includes('cant') || c.includes('stock')));
+        let unidCol = headers.findIndex(c => c && c.length <= 25 && (c.includes('unid') || c === 'un' || c === 'um'));
+        let ubicCol = headers.findIndex(c => c && c.length <= 25 && (c.includes('ubic') || c.includes('estant')));
         if (descCol === -1) descCol = 0;
         if (cantCol === -1) cantCol = descCol === 0 ? 1 : 0;
 
@@ -2694,9 +2711,11 @@
         for (let i = headerRowIdx + 1; i < rows.length; i++) {
           const r = toSafeRow(rows[i]);
           if (!r || !r[descCol]) continue;
+          const desc = String(r[descCol]).replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
+          if (!desc || !/[a-zA-ZáéíóúñÁÉÍÓÚÑ]{2,}/.test(desc)) continue;
           const cantRaw = String(r[cantCol] ?? '').replace(',', '.');
           items.push({
-            descripcion: String(r[descCol]).trim(),
+            descripcion: desc,
             cantidad: parseFloat(cantRaw) || 0,
             unidad: unidCol !== -1 && r[unidCol] ? String(r[unidCol]).trim() : 'u',
             ubicacion: ubicCol !== -1 && r[ubicCol] ? String(r[ubicCol]).trim() : 'Depósito Central'
