@@ -270,19 +270,29 @@ async function initDatabase() {
       console.log('ℹ️ [DB] Nota migracion labels a sitios:', errMigr.message);
     }
 
-    // 3. Asegurar usuario administrador por defecto
+    // 3. Asegurar usuarios por defecto (Admin y Encargado de Depósito)
     try {
       const resAdmin = await client.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', ['administracion@celltrex.com']);
       if (resAdmin.rows.length === 0) {
         await client.query(
-          `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          ['Administración Celltrex', 'administracion@celltrex.com', 'celltrex2026', 'admin', JSON.stringify(['*']), true]
+          `INSERT INTO users (name, email, password_hash, role, proceso, allowed_boards, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          ['Administración Celltrex', 'administracion@celltrex.com', 'celltrex2026', 'admin', 'TODOS', JSON.stringify(['*']), true]
         );
         console.log('👤 [DB] Usuario administrador por defecto creado: administracion@celltrex.com');
       }
+
+      const resDep = await client.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', ['deposito@celltrex.com']);
+      if (resDep.rows.length === 0) {
+        await client.query(
+          `INSERT INTO users (name, email, password_hash, role, proceso, allowed_boards, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          ['Encargado de Depósito', 'deposito@celltrex.com', 'deposito2026', 'deposito', 'TODOS', JSON.stringify(['*']), true]
+        );
+        console.log('🏭 [DB] Usuario Encargado de Depósito creado: deposito@celltrex.com');
+      }
     } catch(errUser) {
-      console.log('ℹ️ [DB] Nota verificación usuario admin:', errUser.message);
+      console.log('ℹ️ [DB] Nota verificación usuarios por defecto:', errUser.message);
     }
 
     return true;

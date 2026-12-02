@@ -5,6 +5,8 @@ const path = require('path');
 const SOLICITUDES_FILE = path.join(__dirname, 'compras_solicitudes.json');
 const SITIOS_FILE = path.join(__dirname, 'compras_sitios.json');
 const NOTIFICACIONES_FILE = path.join(__dirname, 'compras_notificaciones.json');
+const STOCK_FILE = path.join(__dirname, 'compras_stock.json');
+const STOCK_MOVS_FILE = path.join(__dirname, 'compras_stock_movimientos.json');
 
 // Diccionario heurístico de rubros técnicos para el Asistente IA
 const DICCIONARIO_RUBROS = {
@@ -46,13 +48,97 @@ const DICCIONARIO_RUBROS = {
 };
 
 // Sitios iniciales de Celltrex
+const SITIO_STOCK_DEPOSITO = {
+  id: 'sitio_stock_deposito',
+  name: 'Stock Depósito',
+  color: '#0D9488',
+  es_stock_deposito: true
+};
+
 const SITIOS_INICIALES = [
+  SITIO_STOCK_DEPOSITO,
   { id: 'sitio_pilar', name: 'Obra Pilar - Depósito Norte', color: '#00A8B5' },
   { id: 'sitio_zarate', name: 'Planta Industrial Zárate', color: '#0E4D5D' },
   { id: 'sitio_tigre', name: 'Sitio Telecomunicaciones Tigre', color: '#E65100' },
   { id: 'sitio_pto_madero', name: 'Obra Madero Celltrex', color: '#2E7D32' },
   { id: 'sitio_central', name: 'Depósito Central San Martín', color: '#5E35B1' },
   { id: 'sitio_rosario', name: 'Sitio Antenas Rosario', color: '#C2185B' }
+];
+
+// Stock inicial de ejemplo para Depósito Central Celltrex
+const STOCK_INICIAL = [
+  {
+    id: 'stk_cable_4mm',
+    codigo: 'STK-001',
+    descripcion: 'Cable unipolar 4mm Normalizado IRAM antillama',
+    rubro: 'Materiales Eléctricos',
+    unidad: 'm',
+    cantidad: 120,
+    stock_minimo: 30,
+    ubicacion: 'Estantería A1',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  },
+  {
+    id: 'stk_bulon_hex',
+    codigo: 'STK-002',
+    descripcion: 'Bulones hexagonales 1/2 x 2 pulg con tuerca y arandela grower',
+    rubro: 'Bulonería y Fijaciones',
+    unidad: 'u',
+    cantidad: 150,
+    stock_minimo: 50,
+    ubicacion: 'Cajonera B3',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  },
+  {
+    id: 'stk_tornillo_t1',
+    codigo: 'STK-003',
+    descripcion: 'Tornillos autoperforantes T1 10x3/4 hex con arandela',
+    rubro: 'Bulonería y Fijaciones',
+    unidad: 'u',
+    cantidad: 600,
+    stock_minimo: 200,
+    ubicacion: 'Cajonera B1',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  },
+  {
+    id: 'stk_termica_25a',
+    codigo: 'STK-004',
+    descripcion: 'Termomagnetica bipolar Schneider Electric 25A',
+    rubro: 'Materiales Eléctricos',
+    unidad: 'u',
+    cantidad: 5,
+    stock_minimo: 4,
+    ubicacion: 'Estantería A2',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  },
+  {
+    id: 'stk_electrodo_25',
+    codigo: 'STK-005',
+    descripcion: 'Electrodos punta azul 2.5mm Conarco caja 5kg',
+    rubro: 'Metalurgia y Perfilería',
+    unidad: 'kg',
+    cantidad: 10,
+    stock_minimo: 5,
+    ubicacion: 'Sector Soldadura C1',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  },
+  {
+    id: 'stk_cinta_aisl',
+    codigo: 'STK-006',
+    descripcion: 'Cinta aisladora PVC 3M 20m negra',
+    rubro: 'Materiales Eléctricos',
+    unidad: 'u',
+    cantidad: 25,
+    stock_minimo: 10,
+    ubicacion: 'Estantería A1',
+    updated_at: new Date().toISOString(),
+    updated_by: 'Sistema'
+  }
 ];
 
 // Helpers de lectura y guardado JSON
@@ -75,12 +161,26 @@ function writeJSON(file, data) {
   }
 }
 
+// Helper: Verificar si un sitio es "Stock Depósito"
+function esSitioStockDeposito(sitioId, sitioName) {
+  if (sitioId === 'sitio_stock_deposito') return true;
+  const norm = normalizarTexto(sitioName || '');
+  return norm === 'stock deposito' || norm.includes('stock deposito');
+}
+
 // 1. Gestión de Sitios
 function getSitios() {
   let sitios = readJSON(SITIOS_FILE, null);
   if (!sitios || !Array.isArray(sitios) || sitios.length === 0) {
-    sitios = SITIOS_INICIALES;
+    sitios = [...SITIOS_INICIALES];
     writeJSON(SITIOS_FILE, sitios);
+  } else {
+    // Asegurar que siempre exista el sitio "Stock Depósito"
+    const hasStockSite = sitios.some(s => esSitioStockDeposito(s.id, s.name));
+    if (!hasStockSite) {
+      sitios.unshift({ ...SITIO_STOCK_DEPOSITO });
+      writeJSON(SITIOS_FILE, sitios);
+    }
   }
   return sitios;
 }
@@ -358,6 +458,415 @@ function generarCodigoSolicitud() {
   return `SOL-${year}-${nextNum}`;
 }
 
+// ====================================================================
+// 4B. GESTIÓN DE BASE DE STOCK DEPÓSITO (INVENTARIO Y MOVIMIENTOS)
+// ====================================================================
+function getStockRaw() {
+  let list = readJSON(STOCK_FILE, null);
+  if (!list || !Array.isArray(list)) {
+    list = [...STOCK_INICIAL];
+    writeJSON(STOCK_FILE, list);
+  }
+  return list;
+}
+
+function saveStockRaw(list) {
+  writeJSON(STOCK_FILE, list);
+}
+
+function registrarMovimientoStock({ stock_id, codigo, descripcion, unidad, tipo, delta, stock_anterior, stock_nuevo, motivo, referencia, user }) {
+  const movs = readJSON(STOCK_MOVS_FILE, []);
+  const entry = {
+    id: 'mov_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+    fecha: new Date().toISOString(),
+    stock_id,
+    codigo: codigo || '',
+    descripcion,
+    unidad: unidad || 'u',
+    tipo, // INGRESO_MANUAL | AJUSTE_MANUAL | INGRESO_COMPRA | EGRESO_SOLICITUD | IMPORTACION_EXCEL
+    delta: Number(delta) || 0,
+    stock_anterior: Number(stock_anterior) || 0,
+    stock_nuevo: Number(stock_nuevo) || 0,
+    motivo: motivo || '',
+    referencia: referencia || '',
+    usuario_nombre: user?.name || 'Encargado de Depósito',
+    usuario_rol: user?.role || 'deposito'
+  };
+  movs.unshift(entry);
+  if (movs.length > 500) movs.length = 500;
+  writeJSON(STOCK_MOVS_FILE, movs);
+  return entry;
+}
+
+function getStockMovimientos(limit = 100) {
+  const movs = readJSON(STOCK_MOVS_FILE, []);
+  return movs.slice(0, limit);
+}
+
+function generarCodigoStock(list) {
+  let maxNum = list.length;
+  for (const item of list) {
+    const m = String(item.codigo || '').match(/STK-(\d+)/i);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+  }
+  return `STK-${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function getStock(filtros = {}) {
+  let list = getStockRaw();
+  if (filtros.rubro) {
+    list = list.filter(s => (s.rubro || '').toLowerCase() === filtros.rubro.toLowerCase());
+  }
+  if (filtros.bajo_stock === 'true' || filtros.bajo_stock === true) {
+    list = list.filter(s => (Number(s.cantidad) || 0) <= (Number(s.stock_minimo) || 0));
+  }
+  if (filtros.search) {
+    const term = normalizarTexto(filtros.search);
+    list = list.filter(s =>
+      normalizarTexto(s.descripcion).includes(term) ||
+      normalizarTexto(s.codigo || '').includes(term) ||
+      normalizarTexto(s.ubicacion || '').includes(term) ||
+      normalizarTexto(s.rubro || '').includes(term)
+    );
+  }
+  return list.sort((a, b) => (a.descripcion || '').localeCompare(b.descripcion || ''));
+}
+
+function buscarMatchStock(descripcion, stockList = null) {
+  const list = stockList || getStockRaw();
+  const descNorm = normalizarTexto(descripcion);
+  if (!descNorm) return null;
+
+  // Coincidencia exacta normalizada primero
+  const exact = list.find(s => normalizarTexto(s.descripcion) === descNorm);
+  if (exact) return { item: exact, score: 1 };
+
+  const palabras = descNorm.split(' ').filter(w => w.length > 2);
+  if (palabras.length === 0) return null;
+
+  let best = null;
+  let bestScore = 0;
+  for (const s of list) {
+    const sNorm = normalizarTexto(s.descripcion);
+    const sPalabras = sNorm.split(' ').filter(w => w.length > 2);
+    let hits = 0;
+    for (const p of palabras) {
+      if (sNorm.includes(p)) hits++;
+    }
+    let revHits = 0;
+    for (const sp of sPalabras) {
+      if (descNorm.includes(sp)) revHits++;
+    }
+    const scoreA = hits / palabras.length;
+    const scoreB = sPalabras.length > 0 ? revHits / sPalabras.length : 0;
+    const score = (scoreA * 0.65) + (scoreB * 0.35);
+
+    if (score > bestScore && score >= 0.45) {
+      bestScore = score;
+      best = s;
+    }
+  }
+  return best ? { item: best, score: Math.round(bestScore * 100) / 100 } : null;
+}
+
+function addStockItem({ descripcion, rubro, unidad = 'u', cantidad = 0, stock_minimo = 0, ubicacion = '', user }) {
+  const cleanDesc = (descripcion || '').trim();
+  if (!cleanDesc) throw new Error('La descripción del material es obligatoria');
+
+  const list = getStockRaw();
+  const qty = Math.max(0, parseFloat(cantidad) || 0);
+  const minQty = Math.max(0, parseFloat(stock_minimo) || 0);
+  const rubroFinal = (rubro || '').trim() || clasificarItemIA(cleanDesc).rubro;
+
+  // Si ya existe exactamente el mismo material (normalizado), sumamos al stock
+  const existing = list.find(s => normalizarTexto(s.descripcion) === normalizarTexto(cleanDesc));
+  if (existing) {
+    const prev = Number(existing.cantidad) || 0;
+    existing.cantidad = +(prev + qty).toFixed(3);
+    if (ubicacion) existing.ubicacion = ubicacion.trim();
+    if (minQty > 0) existing.stock_minimo = minQty;
+    existing.updated_at = new Date().toISOString();
+    existing.updated_by = user?.name || 'Encargado de Depósito';
+    saveStockRaw(list);
+
+    registrarMovimientoStock({
+      stock_id: existing.id,
+      codigo: existing.codigo,
+      descripcion: existing.descripcion,
+      unidad: existing.unidad,
+      tipo: 'INGRESO_MANUAL',
+      delta: qty,
+      stock_anterior: prev,
+      stock_nuevo: existing.cantidad,
+      motivo: 'Suma de stock manual (material ya existente)',
+      user
+    });
+    return existing;
+  }
+
+  const newItem = {
+    id: 'stk_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+    codigo: generarCodigoStock(list),
+    descripcion: cleanDesc,
+    rubro: rubroFinal,
+    unidad: (unidad || 'u').trim(),
+    cantidad: +qty.toFixed(3),
+    stock_minimo: +minQty.toFixed(3),
+    ubicacion: (ubicacion || '').trim() || 'Depósito Central',
+    updated_at: new Date().toISOString(),
+    updated_by: user?.name || 'Encargado de Depósito'
+  };
+
+  list.push(newItem);
+  saveStockRaw(list);
+
+  registrarMovimientoStock({
+    stock_id: newItem.id,
+    codigo: newItem.codigo,
+    descripcion: newItem.descripcion,
+    unidad: newItem.unidad,
+    tipo: 'INGRESO_MANUAL',
+    delta: qty,
+    stock_anterior: 0,
+    stock_nuevo: newItem.cantidad,
+    motivo: 'Alta manual de material en Stock Depósito',
+    user
+  });
+
+  return newItem;
+}
+
+function updateStockItem(id, updates = {}, user) {
+  const list = getStockRaw();
+  const idx = list.findIndex(s => s.id === id);
+  if (idx === -1) throw new Error('Material de stock no encontrado');
+
+  const item = list[idx];
+  const prevQty = Number(item.cantidad) || 0;
+
+  if (updates.descripcion !== undefined && String(updates.descripcion).trim()) {
+    item.descripcion = String(updates.descripcion).trim();
+  }
+  if (updates.rubro !== undefined && String(updates.rubro).trim()) {
+    item.rubro = String(updates.rubro).trim();
+  }
+  if (updates.unidad !== undefined && String(updates.unidad).trim()) {
+    item.unidad = String(updates.unidad).trim();
+  }
+  if (updates.ubicacion !== undefined) {
+    item.ubicacion = String(updates.ubicacion).trim();
+  }
+  if (updates.stock_minimo !== undefined) {
+    item.stock_minimo = Math.max(0, parseFloat(updates.stock_minimo) || 0);
+  }
+  if (updates.cantidad !== undefined) {
+    item.cantidad = Math.max(0, +(parseFloat(updates.cantidad) || 0).toFixed(3));
+  }
+  item.updated_at = new Date().toISOString();
+  item.updated_by = user?.name || 'Encargado de Depósito';
+
+  saveStockRaw(list);
+
+  const delta = +(item.cantidad - prevQty).toFixed(3);
+  if (Math.abs(delta) > 0.0001) {
+    registrarMovimientoStock({
+      stock_id: item.id,
+      codigo: item.codigo,
+      descripcion: item.descripcion,
+      unidad: item.unidad,
+      tipo: 'AJUSTE_MANUAL',
+      delta,
+      stock_anterior: prevQty,
+      stock_nuevo: item.cantidad,
+      motivo: updates.motivo || 'Edición manual de stock',
+      user
+    });
+  }
+
+  return item;
+}
+
+function adjustStockQuantity(id, delta, motivo = '', referencia = '', tipo = 'AJUSTE_MANUAL', user = null) {
+  const list = getStockRaw();
+  const item = list.find(s => s.id === id);
+  if (!item) throw new Error('Material de stock no encontrado');
+
+  const prev = Number(item.cantidad) || 0;
+  const d = parseFloat(delta) || 0;
+  const next = Math.max(0, +(prev + d).toFixed(3));
+  const actualDelta = +(next - prev).toFixed(3);
+
+  item.cantidad = next;
+  item.updated_at = new Date().toISOString();
+  item.updated_by = user?.name || 'Encargado de Depósito';
+  saveStockRaw(list);
+
+  registrarMovimientoStock({
+    stock_id: item.id,
+    codigo: item.codigo,
+    descripcion: item.descripcion,
+    unidad: item.unidad,
+    tipo,
+    delta: actualDelta,
+    stock_anterior: prev,
+    stock_nuevo: next,
+    motivo: motivo || (d >= 0 ? 'Ingreso de stock' : 'Descuento de stock'),
+    referencia,
+    user
+  });
+
+  return { item, stock_anterior: prev, stock_nuevo: next, delta: actualDelta };
+}
+
+function deleteStockItem(id) {
+  let list = getStockRaw();
+  const exists = list.some(s => s.id === id);
+  if (!exists) throw new Error('Material de stock no encontrado');
+  list = list.filter(s => s.id !== id);
+  saveStockRaw(list);
+  return true;
+}
+
+function importStockBulk(items = [], user = null) {
+  const results = { creados: 0, actualizados: 0, items: [] };
+  for (const it of items) {
+    if (!it.descripcion || !String(it.descripcion).trim()) continue;
+    const listBefore = getStockRaw();
+    const match = listBefore.find(s => normalizarTexto(s.descripcion) === normalizarTexto(it.descripcion));
+    const saved = addStockItem({
+      descripcion: it.descripcion,
+      rubro: it.rubro,
+      unidad: it.unidad || 'u',
+      cantidad: parseFloat(it.cantidad) || 0,
+      stock_minimo: parseFloat(it.stock_minimo) || 0,
+      ubicacion: it.ubicacion || 'Depósito Central',
+      user
+    });
+    if (match) results.actualizados++;
+    else results.creados++;
+    results.items.push(saved);
+  }
+  return results;
+}
+
+// Cruce automático de datos: Ingresar materiales de una compra del sitio "Stock Depósito" al inventario
+function ingresarSolicitudAStock(solicitudId, user = null) {
+  const sol = getSolicitudById(solicitudId);
+  if (!sol) throw new Error('Solicitud no encontrada');
+  if (!esSitioStockDeposito(sol.sitio_id, sol.sitio_name)) {
+    throw new Error('Solo las solicitudes del sitio "Stock Depósito" se ingresan automáticamente al inventario.');
+  }
+  if (sol.ingresado_a_stock) {
+    return { ya_ingresado: true, solicitud: sol, resumen: sol.ingreso_stock_resumen || null };
+  }
+
+  const itemsAIngresar = sol.items || [];
+  const detalleIngreso = [];
+  let sumados = 0;
+  let creados = 0;
+
+  for (const it of itemsAIngresar) {
+    const qty = parseFloat(it.cantidad) || 0;
+    if (qty <= 0) continue;
+
+    const currentStock = getStockRaw();
+    const matchObj = buscarMatchStock(it.descripcion, currentStock);
+
+    if (matchObj && matchObj.item) {
+      const adj = adjustStockQuantity(
+        matchObj.item.id,
+        qty,
+        `Ingreso por compra ${sol.codigo} (Sitio: Stock Depósito)`,
+        sol.codigo,
+        'INGRESO_COMPRA',
+        user
+      );
+      sumados++;
+      detalleIngreso.push({
+        accion: 'SUMADO',
+        stock_id: adj.item.id,
+        codigo: adj.item.codigo,
+        descripcion: adj.item.descripcion,
+        cantidad_ingresada: qty,
+        unidad: adj.item.unidad,
+        stock_nuevo: adj.stock_nuevo
+      });
+    } else {
+      const list = getStockRaw();
+      const newItem = {
+        id: 'stk_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+        codigo: generarCodigoStock(list),
+        descripcion: (it.descripcion || '').trim(),
+        rubro: it.rubro_confirmado || it.rubro_sugerido || clasificarItemIA(it.descripcion).rubro,
+        unidad: (it.unidad || 'u').trim(),
+        cantidad: +qty.toFixed(3),
+        stock_minimo: 0,
+        ubicacion: 'Depósito Central',
+        updated_at: new Date().toISOString(),
+        updated_by: user?.name || 'Encargado de Depósito'
+      };
+      list.push(newItem);
+      saveStockRaw(list);
+      registrarMovimientoStock({
+        stock_id: newItem.id,
+        codigo: newItem.codigo,
+        descripcion: newItem.descripcion,
+        unidad: newItem.unidad,
+        tipo: 'INGRESO_COMPRA',
+        delta: qty,
+        stock_anterior: 0,
+        stock_nuevo: newItem.cantidad,
+        motivo: `Alta e ingreso por compra ${sol.codigo} (Sitio: Stock Depósito)`,
+        referencia: sol.codigo,
+        user
+      });
+      creados++;
+      detalleIngreso.push({
+        accion: 'CREADO',
+        stock_id: newItem.id,
+        codigo: newItem.codigo,
+        descripcion: newItem.descripcion,
+        cantidad_ingresada: qty,
+        unidad: newItem.unidad,
+        stock_nuevo: newItem.cantidad
+      });
+    }
+  }
+
+  sol.ingresado_a_stock = true;
+  sol.ingreso_stock_fecha = new Date().toISOString();
+  sol.ingreso_stock_resumen = {
+    sumados,
+    creados,
+    total_items: detalleIngreso.length,
+    usuario: user?.name || 'Encargado de Depósito',
+    detalle: detalleIngreso
+  };
+  sol.updated_at = new Date().toISOString();
+
+  sol.historial_cambios.unshift({
+    id: 'hist_' + Date.now().toString(36),
+    fecha: new Date().toISOString(),
+    usuario_nombre: user?.name || 'Encargado de Depósito',
+    usuario_rol: user?.role || 'deposito',
+    accion: 'Cruce e Ingreso a Stock Depósito',
+    detalle: `Se cruzaron e ingresaron ${detalleIngreso.length} materiales al Stock Depósito (${sumados} actualizados, ${creados} nuevos ítems creados).`
+  });
+
+  saveSolicitud(sol);
+
+  createNotificacion({
+    titulo: `Stock Depósito Actualizado (${sol.codigo})`,
+    mensaje: `Se ingresaron ${detalleIngreso.length} materiales comprados para Stock Depósito (${sumados} sumados al stock existente, ${creados} nuevos).`,
+    solicitud_id: sol.id,
+    target_role: 'deposito',
+    icon: '📦',
+    created_by: user?.name || 'Sistema'
+  });
+
+  return { ya_ingresado: false, solicitud: sol, resumen: sol.ingreso_stock_resumen };
+}
+
 // Crear nueva Solicitud
 function createSolicitud({
   proceso = 'CLARO',
@@ -372,15 +881,21 @@ function createSolicitud({
   const id = 'sol_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
   const codigo = generarCodigoSolicitud();
   const procesoFinal = (proceso || 'CLARO').toUpperCase();
+  const esRepoStock = esSitioStockDeposito(sitio_id, sitio_name);
 
   // Procesar ítems con clasificación inicial por IA
   const itemsProcesados = items.map((it, idx) => {
     const clasificacion = clasificarItemIA(it.descripcion);
+    const cant = parseFloat(it.cantidad) || 1;
     return {
       id: it.id || `item_${idx + 1}`,
       posicion: idx + 1,
       descripcion: (it.descripcion || '').trim(),
-      cantidad: parseFloat(it.cantidad) || 1,
+      cantidad: cant,
+      cantidad_original: cant,
+      cantidad_deposito: 0,
+      cantidad_a_comprar: cant,
+      en_deposito: false,
       unidad: (it.unidad || 'u').trim(),
       rubro_sugerido: clasificacion.rubro,
       rubro_confirmado: clasificacion.rubro,
@@ -389,18 +904,28 @@ function createSolicitud({
     };
   });
 
+  // Si la compra es para reposición del sitio "Stock Depósito", va directo a Compras ('solicitado').
+  // Para el resto de sitios, pasa PRIMERO por el Encargado de Depósito ('revision_deposito').
+  const estadoInicial = esRepoStock ? 'solicitado' : 'revision_deposito';
+  const labelInicial = esRepoStock ? 'Nueva Solicitud (Reposición Stock)' : 'En Revisión Depósito';
+
   const nuevaSolicitud = {
     id,
     codigo,
     proceso: procesoFinal,
     sitio_id,
     sitio_name,
+    es_stock_deposito: esRepoStock,
+    ingresado_a_stock: false,
+    deposito_revisado: esRepoStock, // Reposición no requiere depuración previa
+    revision_deposito: null,
     rubros: Array.isArray(rubros) ? rubros : [rubros].filter(Boolean),
     observaciones_solicitante,
     archivo_original,
+    items_originales: itemsProcesados.map(x => ({ ...x })),
     items: itemsProcesados,
-    estado: 'solicitado', // 1. Solicitado
-    estado_label: 'Nueva Solicitud',
+    estado: estadoInicial,
+    estado_label: labelInicial,
     presupuestos: [],
     archivos_proveedores: [],
     created_by: {
@@ -418,7 +943,9 @@ function createSolicitud({
         usuario_nombre: user?.name || 'Solicitante de Obra',
         usuario_rol: user?.role || 'solicitante',
         accion: 'Creación de Solicitud',
-        detalle: `Solicitud creada con ${itemsProcesados.length} materiales para el sitio "${sitio_name}".`
+        detalle: esRepoStock
+          ? `Solicitud de reposición de Stock Depósito creada con ${itemsProcesados.length} materiales. Derivada directamente a Compras.`
+          : `Solicitud creada con ${itemsProcesados.length} materiales para el sitio "${sitio_name}". Derivada a Revisión de Depósito para control de stock.`
       }
     ],
     comentarios: []
@@ -426,21 +953,210 @@ function createSolicitud({
 
   saveSolicitud(nuevaSolicitud);
 
-  // Disparar notificación para el Encargado de Compras
-  createNotificacion({
-    titulo: `Nueva Solicitud de Materiales: ${codigo}`,
-    mensaje: `${user?.name || 'Un solicitante'} cargó ${itemsProcesados.length} materiales para "${sitio_name}".`,
-    solicitud_id: id,
-    target_role: 'compras',
-    icon: '🛒',
-    created_by: user?.name || 'Solicitante'
-  });
+  if (esRepoStock) {
+    createNotificacion({
+      titulo: `Reposición Stock Depósito: ${codigo}`,
+      mensaje: `${user?.name || 'Depósito'} solicitó compra de ${itemsProcesados.length} materiales para "Stock Depósito".`,
+      solicitud_id: id,
+      target_role: 'compras',
+      icon: '🛒',
+      created_by: user?.name || 'Depósito'
+    });
+  } else {
+    // Notificar primero al Encargado de Depósito
+    createNotificacion({
+      titulo: `Control de Stock Requerido: ${codigo}`,
+      mensaje: `${user?.name || 'Un solicitante'} cargó ${itemsProcesados.length} materiales para "${sitio_name}". Verifica existencias en depósito antes de derivar a Compras.`,
+      solicitud_id: id,
+      target_role: 'deposito',
+      icon: '🏭',
+      created_by: user?.name || 'Solicitante'
+    });
+  }
 
   return nuevaSolicitud;
 }
 
+// Procesar Revisión y Depuración del Encargado de Depósito
+function procesarRevisionDeposito(solicitudId, { items_revision = [], observaciones_deposito = '', user }) {
+  const sol = getSolicitudById(solicitudId);
+  if (!sol) throw new Error('Solicitud no encontrada');
+
+  const originales = (sol.items_originales && sol.items_originales.length > 0)
+    ? sol.items_originales
+    : (sol.items || []);
+
+  const revMap = new Map();
+  for (const r of items_revision) {
+    revMap.set(String(r.item_id), r);
+  }
+
+  const stockList = getStockRaw();
+  const nuevosOriginales = [];
+  const itemsDepurados = [];
+  const descuentosStock = [];
+
+  let cubiertosTotal = 0;
+  let cubiertosParcial = 0;
+
+  for (const orig of originales) {
+    const cantOrig = parseFloat(orig.cantidad_original ?? orig.cantidad) || 1;
+    const rev = revMap.get(String(orig.id)) || {};
+    const enDeposito = Boolean(rev.en_deposito);
+    let cantDep = enDeposito ? (parseFloat(rev.cantidad_deposito) || 0) : 0;
+    cantDep = Math.max(0, Math.min(cantOrig, +cantDep.toFixed(3)));
+    const cantComprar = Math.max(0, +(cantOrig - cantDep).toFixed(3));
+
+    const stockItemId = rev.stock_item_id || '';
+    let stockItemDesc = '';
+    let stockDescontado = false;
+
+    // Descontar automáticamente de la base de Stock Depósito si está vinculado y cantDep > 0
+    if (cantDep > 0 && stockItemId) {
+      const stk = stockList.find(s => s.id === stockItemId);
+      if (stk) {
+        const adj = adjustStockQuantity(
+          stk.id,
+          -cantDep,
+          `Entrega desde depósito para ${sol.codigo} (Sitio: ${sol.sitio_name})`,
+          sol.codigo,
+          'EGRESO_SOLICITUD',
+          user
+        );
+        stockItemDesc = stk.descripcion;
+        stockDescontado = true;
+        descuentosStock.push({
+          stock_id: stk.id,
+          codigo: stk.codigo,
+          descripcion: stk.descripcion,
+          unidad: stk.unidad,
+          cantidad_descontada: Math.abs(adj.delta),
+          stock_anterior: adj.stock_anterior,
+          stock_restante: adj.stock_nuevo
+        });
+      }
+    }
+
+    if (cantDep >= cantOrig && cantOrig > 0) {
+      cubiertosTotal++;
+    } else if (cantDep > 0 && cantComprar > 0) {
+      cubiertosParcial++;
+    }
+
+    const itemActualizado = {
+      ...orig,
+      cantidad_original: cantOrig,
+      en_deposito: cantDep > 0,
+      cantidad_deposito: cantDep,
+      cantidad_a_comprar: cantComprar,
+      stock_item_id: stockItemId || null,
+      stock_item_desc: stockItemDesc || null,
+      stock_descontado: stockDescontado
+    };
+    nuevosOriginales.push(itemActualizado);
+
+    if (cantComprar > 0) {
+      itemsDepurados.push({
+        ...itemActualizado,
+        posicion: itemsDepurados.length + 1,
+        cantidad: cantComprar
+      });
+    }
+  }
+
+  sol.items_originales = nuevosOriginales;
+  sol.items = itemsDepurados;
+  sol.deposito_revisado = true;
+  sol.revision_deposito = {
+    fecha: new Date().toISOString(),
+    usuario_nombre: user?.name || 'Encargado de Depósito',
+    usuario_email: user?.email || 'deposito@celltrex.com',
+    observaciones: (observaciones_deposito || '').trim(),
+    total_items_originales: nuevosOriginales.length,
+    items_cubiertos_total: cubiertosTotal,
+    items_cubiertos_parcial: cubiertosParcial,
+    items_a_comprar: itemsDepurados.length,
+    descuentos_stock: descuentosStock
+  };
+
+  if (itemsDepurados.length > 0) {
+    sol.estado = 'solicitado';
+    sol.estado_label = 'Nueva Solicitud (Depurada)';
+  } else {
+    sol.estado = 'cubierto_deposito';
+    sol.estado_label = 'Cubierto por Depósito';
+  }
+  sol.updated_at = new Date().toISOString();
+
+  const detalleObs = observaciones_deposito && observaciones_deposito.trim()
+    ? ` Observaciones Depósito: "${observaciones_deposito.trim()}"`
+    : '';
+  const detalleStock = descuentosStock.length > 0
+    ? ` Se descontaron ${descuentosStock.length} materiales de la base Stock Depósito.`
+    : '';
+
+  sol.historial_cambios.unshift({
+    id: 'hist_' + Date.now().toString(36),
+    fecha: new Date().toISOString(),
+    usuario_nombre: user?.name || 'Encargado de Depósito',
+    usuario_rol: user?.role || 'deposito',
+    accion: itemsDepurados.length > 0
+      ? 'Depuración de Depósito → Enviado a Compras'
+      : 'Cubierto 100% por Stock Depósito',
+    detalle: `Revisión completada sobre ${nuevosOriginales.length} materiales: ${cubiertosTotal} cubiertos totalmente, ${cubiertosParcial} cubiertos parcialmente, ${itemsDepurados.length} ítems depurados enviados a Compras.${detalleStock}${detalleObs}`
+  });
+
+  if (observaciones_deposito && observaciones_deposito.trim()) {
+    sol.comentarios.push({
+      id: 'com_' + Date.now().toString(36),
+      fecha: new Date().toISOString(),
+      usuario_nombre: user?.name || 'Encargado de Depósito',
+      usuario_rol: user?.role || 'deposito',
+      mensaje: `[Depósito] ${observaciones_deposito.trim()}`,
+      tipo: 'deposito'
+    });
+  }
+
+  saveSolicitud(sol);
+
+  if (itemsDepurados.length > 0) {
+    // Notificar al Encargado de Compras que ya llegó la solicitud depurada
+    createNotificacion({
+      titulo: `Solicitud Depurada lista para Compras: ${sol.codigo}`,
+      mensaje: `${user?.name || 'Depósito'} verificó el stock para "${sol.sitio_name}". Quedan ${itemsDepurados.length} ítems a comprar (${cubiertosTotal} cubiertos total, ${cubiertosParcial} parcial desde depósito).`,
+      solicitud_id: sol.id,
+      target_role: 'compras',
+      icon: '🛒',
+      created_by: user?.name || 'Encargado de Depósito'
+    });
+    // Avisar al solicitante del avance
+    createNotificacion({
+      titulo: `Control de Depósito completado: ${sol.codigo}`,
+      mensaje: `Depósito revisó tu pedido para "${sol.sitio_name}". Se enviaron ${itemsDepurados.length} ítems faltantes a Compras.`,
+      solicitud_id: sol.id,
+      target_email: sol.created_by?.email,
+      icon: '🏭',
+      created_by: user?.name || 'Encargado de Depósito'
+    });
+  } else {
+    // 100% cubierto por depósito
+    createNotificacion({
+      titulo: `¡Pedido Cubierto 100% por Depósito! ${sol.codigo}`,
+      mensaje: `Todos los materiales de "${sol.sitio_name}" existen en Stock Depósito y ya fueron reservados/descontados. No requiere compra externa.`,
+      solicitud_id: sol.id,
+      target_email: sol.created_by?.email,
+      icon: '✅',
+      created_by: user?.name || 'Encargado de Depósito'
+    });
+  }
+
+  return sol;
+}
+
 // Cambiar estado con auditoría y notificaciones automáticas
 const MAPA_ESTADOS = {
+  'revision_deposito': { label: 'En Revisión Depósito', badge: 'badge-deposito' },
+  'cubierto_deposito': { label: 'Cubierto por Depósito', badge: 'badge-cubierto-dep' },
   'solicitado': { label: 'Nueva Solicitud', badge: 'badge-solicitado' },
   'enviado_proveedor': { label: 'Enviado al Proveedor', badge: 'badge-enviado' },
   'presupuestado': { label: 'Presupuestado (Pendiente Aprobación)', badge: 'badge-presupuestado' },
@@ -585,6 +1301,18 @@ function cambiarEstadoSolicitud(solicitudId, nuevoEstado, user, comentario = '',
   }
 
   saveSolicitud(sol);
+
+  // Cruce automático de datos: Si la compra era para el sitio "Stock Depósito" y pasó a "Retirado",
+  // ingresar automáticamente los materiales al Stock Depósito
+  if (nuevoEstado === 'retirado' && esSitioStockDeposito(sol.sitio_id, sol.sitio_name) && !sol.ingresado_a_stock) {
+    try {
+      const resIngreso = ingresarSolicitudAStock(sol.id, user);
+      return resIngreso.solicitud;
+    } catch (err) {
+      console.error('Error en cruce automático a Stock Depósito:', err.message);
+    }
+  }
+
   return sol;
 }
 
@@ -624,7 +1352,7 @@ function addPresupuestoProveedor(solicitudId, { proveedor, rubro, monto_total, m
   const sol = getSolicitudById(solicitudId);
   if (!sol) throw new Error('Solicitud no encontrada');
 
-  // Ejecutar comparador inteligente de IA
+  // Ejecutar comparador inteligente de IA (sobre los ítems depurados a comprar)
   const comparacion = compararPresupuestoIA(sol.items || [], items_cotizados || []);
 
   const presId = 'pres_' + Date.now().toString(36);
@@ -661,6 +1389,17 @@ function addPresupuestoProveedor(solicitudId, { proveedor, rubro, monto_total, m
 module.exports = {
   getSitios,
   addSitio,
+  esSitioStockDeposito,
+  getStock,
+  addStockItem,
+  updateStockItem,
+  adjustStockQuantity,
+  deleteStockItem,
+  importStockBulk,
+  getStockMovimientos,
+  buscarMatchStock,
+  ingresarSolicitudAStock,
+  procesarRevisionDeposito,
   getNotificaciones,
   createNotificacion,
   marcarNotificacionesLeidas,

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "stk_cable_4mm",
+    "codigo": "STK-001",
+    "descripcion": "Cable unipolar 4mm Normalizado IRAM antillama",
+    "rubro": "Materiales Eléctricos",
+    "unidad": "m",
+    "cantidad": 120,
+    "stock_minimo": 30,
+    "ubicacion": "Estantería A1",
+    "updated_at": "2026-12-02T15:45:59.874Z",
+    "updated_by": "Sistema"
+  },
+  {
+    "id": "stk_bulon_hex",
+    "codigo": "STK-002",
+    "descripcion": "Bulones hexagonales 1/2 x 2 pulg con tuerca y arandela grower",
+    "rubro": "Bulonería y Fijaciones",
+    "unidad": "u",
+    "cantidad": 150,
+    "stock_minimo": 50,
+    "ubicacion": "Cajonera B3",
+    "updated_at": "2026-12-02T15:45:59.883Z",
+    "updated_by": "Sistema"
+  },
+  {
+    "id": "stk_tornillo_t1",
+    "codigo": "STK-003",
+    "descripcion": "Tornillos autoperforantes T1 10x3/4 hex con arandela",
+    "rubro": "Bulonería y Fijaciones",
+    "unidad": "u",
+    "cantidad": 600,
+    "stock_minimo": 200,
+    "ubicacion": "Cajonera B1",
+    "updated_at": "2026-12-02T15:45:59.883Z",
+    "updated_by": "Sistema"
+  },
+  {
+    "id": "stk_termica_25a",
+    "codigo": "STK-004",
+    "descripcion": "Termomagnetica bipolar Schneider Electric 25A",
+    "rubro": "Materiales Eléctricos",
+    "unidad": "u",
+    "cantidad": 5,
+    "stock_minimo": 4,
+    "ubicacion": "Estantería A2",
+    "updated_at": "2026-12-02T15:45:59.883Z",
+    "updated_by": "Sistema"
+  },
+  {
+    "id": "stk_electrodo_25",
+    "codigo": "STK-005",
+    "descripcion": "Electrodos punta azul 2.5mm Conarco caja 5kg",
+    "rubro": "Metalurgia y Perfilería",
+    "unidad": "kg",
+    "cantidad": 10,
+    "stock_minimo": 5,
+    "ubicacion": "Sector Soldadura C1",
+    "updated_at": "2026-12-02T15:45:59.883Z",
+    "updated_by": "Sistema"
+  },
+  {
+    "id": "stk_cinta_aisl",
+    "codigo": "STK-006",
+    "descripcion": "Cinta aisladora PVC 3M 20m negra",
+    "rubro": "Materiales Eléctricos",
+    "unidad": "u",
+    "cantidad": 25,
+    "stock_minimo": 10,
+    "ubicacion": "Estantería A1",
+    "updated_at": "2026-12-02T15:45:59.883Z",
+    "updated_by": "Sistema"
+  }
+]

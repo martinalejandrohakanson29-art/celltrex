@@ -10,6 +10,9 @@
   const state = {
     solicitudes: [],
     sitios: [],
+    stock: [],
+    stockMovimientos: [],
+    stockEditId: null,
     notificaciones: [],
     filtroEstado: '',
     filtroSitio: '',
@@ -54,6 +57,7 @@
     renderBaseLayout();
     bindEvents();
     await loadSitios();
+    await loadStock();
     await loadSolicitudes();
     await loadNotificaciones();
 
@@ -64,7 +68,7 @@
     }
 
     // Establecer la vista activa inicial según el rol del usuario autenticado
-    if (state.currentUser?.role === 'compras' || state.currentUser?.role === 'solicitante') {
+    if (['compras', 'solicitante', 'deposito'].includes(state.currentUser?.role)) {
       switchView('compras');
     } else {
       switchView('kanban');
@@ -87,24 +91,30 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
         <div>
           <h1 style="font-size:1.6rem; font-weight:800; color:var(--celltrex-navy); margin:0;">
-            🛒 Gestión de Compras y Materiales
+            🛒 Gestión de Compras y Depósito
           </h1>
           <p style="font-size:0.88rem; color:var(--celltrex-text-muted); margin:4px 0 0 0;">
-            Circuito operativo Celltrex: Solicitudes por sitio, clasificación con IA y comparación inteligente de presupuestos.
+            Circuito operativo Celltrex: Pedido → Control de Stock en Depósito → Depuración a Compras → Presupuestos IA.
           </p>
         </div>
 
-        <div style="display:flex; align-items:center; gap:12px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <!-- Selector rápido de usuario / rol para pruebas -->
           <div style="display:flex; align-items:center; background:#FFFFFF; border:1px solid var(--celltrex-border); border-radius:8px; padding:4px 10px; gap:8px;">
             <span style="font-size:0.75rem; font-weight:700; color:var(--celltrex-text-muted);">Usuario Activo:</span>
             <select id="comprasUserSwitch" class="filter-select" style="padding:4px 8px; font-size:0.8rem; font-weight:700; border:none; outline:none; cursor:pointer;">
               <option value="compras" ${state.currentUser.role === 'compras' ? 'selected' : ''}>👤 Encargado de Compras (Ambos)</option>
+              <option value="deposito" ${state.currentUser.role === 'deposito' ? 'selected' : ''}>🏭 Encargado de Depósito</option>
               <option value="solicitante_claro" ${(state.currentUser.role === 'solicitante' && state.currentUser.proceso !== 'TECO') ? 'selected' : ''}>👷 Juan Solicitante (🔴 CLARO)</option>
               <option value="solicitante_teco" ${(state.currentUser.role === 'solicitante' && state.currentUser.proceso === 'TECO') ? 'selected' : ''}>👷 Carlos Solicitante (🔵 TECO)</option>
               <option value="admin" ${state.currentUser.role === 'admin' ? 'selected' : ''}>👑 Administración General</option>
             </select>
           </div>
+
+          <!-- Botón de Stock Depósito (Base de inventario del Encargado de Depósito) -->
+          <button id="btnAbrirStockDeposito" class="btn-celltrex-primary" style="padding:8px 14px; background:#0F766E; color:#FFFFFF; border:none; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Administrar base de Stock Depósito, carga manual y cruce de compras">
+            📦 <span>Stock Depósito (<span id="countStockToolbar">0</span>)</span>
+          </button>
 
           <!-- Botón de Gestión de Usuarios y Roles -->
           <button id="btnOpenUserAdminFromCompras" class="btn-celltrex-primary" style="padding:8px 14px; background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Configurar usuarios, contraseñas, roles y procesos CLARO/TECO">
@@ -153,7 +163,9 @@
 
           <select id="comprasFiltroEstado" class="filter-select">
             <option value="">Todos los Estados</option>
-            <option value="solicitado">Nueva Solicitud</option>
+            <option value="revision_deposito">🏭 En Revisión Depósito</option>
+            <option value="cubierto_deposito">✅ Cubierto por Depósito</option>
+            <option value="solicitado">Nueva Solicitud (Para Compras)</option>
             <option value="enviado_proveedor">Enviado al Proveedor</option>
             <option value="presupuestado">Presupuestado (Pendiente Aprobación)</option>
             <option value="aprobado">Aprobado</option>
@@ -299,42 +311,54 @@
               </div>
             </div>
 
-            <!-- Carga de Archivo Excel -->
+            <!-- Aviso contextual si se elige el sitio Stock Depósito -->
+            <div id="boxAvisoStockDeposito" style="display:none; margin-bottom:16px; background:#F0FDFA; border:1px solid #5EEAD4; border-left:4px solid #0D9488; border-radius:8px; padding:10px 14px; font-size:0.82rem; color:#115E59;">
+              <b>📦 Compra para Stock Depósito:</b> Esta solicitud de reposición pasará directamente a <b>Compras</b> y, al recibirse/retirarse, sus materiales se cruzarán e ingresarán automáticamente a la base de <b>Stock Depósito</b>.
+            </div>
+
+            <!-- Carga de Archivo Excel o PDF -->
             <div style="margin-bottom:20px;">
               <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--celltrex-navy); margin-bottom:6px;">
-                3. Listado de Materiales (Planilla Excel .xlsx, .xls o .csv) <span style="color:var(--celltrex-red);">*</span>
+                3. Listado de Materiales (Excel .xlsx, .xls, .csv o PDF .pdf) <span style="color:var(--celltrex-red);">*</span>
               </label>
               <div class="excel-dropzone" id="excelDropzone">
-                <div class="dropzone-icon">📊</div>
+                <div class="dropzone-icon">📊 📄</div>
                 <div style="font-weight:700; font-size:0.95rem; color:var(--celltrex-navy);">
-                  Arrastra aquí tu archivo Excel o haz clic para seleccionarlo
+                  Arrastra aquí tu archivo Excel o PDF, o haz clic para seleccionarlo
                 </div>
                 <div style="font-size:0.8rem; color:var(--celltrex-text-muted); margin-top:4px;">
-                  El sistema leerá las filas, columnas de materiales, cantidades y medidas automáticamente.
+                  El sistema convertirá automáticamente el Excel o PDF en una lista estructurada de ítems tildables para Depósito y Compras.
                 </div>
-                <input type="file" id="inputFileExcel" accept=".xlsx, .xls, .csv" style="display:none;" />
+                <input type="file" id="inputFileExcel" accept=".xlsx, .xls, .csv, .pdf" style="display:none;" />
+              </div>
+              <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span id="archivoCargadoBadge" style="font-size:0.78rem; color:var(--celltrex-teal); font-weight:700;"></span>
+                <button type="button" id="btnAgregarItemManualSol" class="btn-celltrex-primary" style="background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); padding:5px 12px; font-size:0.78rem;">
+                  + Agregar Ítem Manualmente
+                </button>
               </div>
             </div>
 
-            <!-- Previsualización de ítems detectados -->
+            <!-- Previsualización editable de ítems detectados -->
             <div id="boxPreviewItemsExcel" style="display:none; margin-bottom:20px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                 <span style="font-size:0.84rem; font-weight:700; color:var(--celltrex-navy);">
-                  ✅ Materiales Detectados (<span id="previewCountItems">0</span> ítems)
+                  ✅ Materiales Detectados (<span id="previewCountItems">0</span> ítems) — Puedes ajustar cantidades o quitar filas
                 </span>
-                <span style="font-size:0.75rem; color:var(--celltrex-teal); font-weight:700;">
-                  Lectura instantánea con SheetJS
+                <span id="previewSourceLabel" style="font-size:0.75rem; color:var(--celltrex-teal); font-weight:700;">
+                  Lectura automática
                 </span>
               </div>
-              <div style="max-height:220px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
+              <div style="max-height:240px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
                 <table class="compras-table" style="font-size:0.82rem;">
                   <thead>
                     <tr>
-                      <th style="padding:8px 12px;">#</th>
-                      <th style="padding:8px 12px;">Descripción / Material</th>
-                      <th style="padding:8px 12px;">Cantidad</th>
-                      <th style="padding:8px 12px;">Unidad</th>
-                      <th style="padding:8px 12px;">Rubro Detectado (IA)</th>
+                      <th style="padding:8px 10px;">#</th>
+                      <th style="padding:8px 10px;">Descripción / Material</th>
+                      <th style="padding:8px 10px; width:95px;">Cantidad</th>
+                      <th style="padding:8px 10px; width:80px;">Unidad</th>
+                      <th style="padding:8px 10px;">Rubro Detectado (IA)</th>
+                      <th style="padding:8px 10px; width:44px;"></th>
                     </tr>
                   </thead>
                   <tbody id="previewItemsTableBody"></tbody>
@@ -353,19 +377,19 @@
           <div class="modal-footer">
             <button class="btn btn-outline" data-close-modal="modalNuevaSolicitud">Cancelar</button>
             <button id="btnEnviarNuevaSolicitud" class="btn-celltrex-accent">
-              🚀 Generar y Enviar Solicitud
+              🚀 Generar y Enviar a Depósito / Compras
             </button>
           </div>
         </div>
       </div>
 
-      <!-- MODAL: DETALLE Y GESTIÓN DE SOLICITUD (IA, PRESUPUESTOS Y ESTADOS) -->
+      <!-- MODAL: DETALLE Y GESTIÓN DE SOLICITUD (DEPÓSITO, IA, PRESUPUESTOS Y ESTADOS) -->
       <div id="modalDetalleSolicitud" class="modal-overlay">
-        <div class="modal-dialog large" style="max-width:1150px; display:flex; flex-direction:column; max-height:92vh;">
+        <div class="modal-dialog large" style="max-width:1180px; display:flex; flex-direction:column; max-height:92vh;">
           <!-- Encabezado Fijo -->
           <div class="modal-head" style="background:#FFFFFF; flex-shrink:0;">
             <div>
-              <div style="display:flex; align-items:center; gap:10px;">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <span id="detCodigo" class="badge-codigo">SOL-2026-000</span>
                 <span id="detProcesoBadge" class="badge-status">Proceso</span>
                 <span id="detSitioBadge" class="badge-sitio">Sitio</span>
@@ -396,8 +420,11 @@
           <!-- Barra de Pestañas FIJA (Nunca se pierde al scrollear ni se desconfigura) -->
           <div class="detail-tabs-wrapper">
             <div class="detail-tabs">
+              <button type="button" class="detail-tab-btn" data-target-tab="tabDeposito" id="tabBtnDeposito">
+                🏭 Control Depósito <span id="detDepositoStatusPill" style="font-size:0.7rem; margin-left:4px;"></span>
+              </button>
               <button type="button" class="detail-tab-btn active" data-target-tab="tabMateriales">
-                📋 Materiales Solicitados (<span id="detCountItems">0</span>)
+                📋 Materiales a Comprar (<span id="detCountItems">0</span>)
               </button>
               <button type="button" class="detail-tab-btn" data-target-tab="tabClasificacionIA">
                 🤖 Separador IA por Proveedor
@@ -416,9 +443,17 @@
 
           <!-- Contenido Scrolleable de las Pestañas -->
           <div class="modal-body" style="padding:24px; overflow-y:auto; flex:1;">
-            <!-- TAB 1: MATERIALES SOLICITADOS -->
+            <!-- TAB 0: REVISIÓN Y DEPURACIÓN DEL ENCARGADO DE DEPÓSITO -->
+            <div id="tabDeposito" class="detail-tab-pane" style="display:none;">
+              <div id="detStockDepositoSyncBanner" style="display:none; margin-bottom:16px;"></div>
+              <div id="detDepositoContainer">
+                <!-- Renderizado dinámico de ítems tildables + cruce de stock -->
+              </div>
+            </div>
+
+            <!-- TAB 1: MATERIALES SOLICITADOS (DEPURADOS PARA COMPRAS) -->
             <div id="tabMateriales" class="detail-tab-pane">
-              <div style="background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
+              <div style="background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
                   <span style="font-weight:700; font-size:0.84rem; color:var(--celltrex-navy);">Observaciones del Solicitante:</span>
                   <p id="detObservacionesText" style="font-size:0.84rem; color:var(--celltrex-text); margin:4px 0 0 0; font-style:italic;">
@@ -427,6 +462,7 @@
                 </div>
                 <div id="detBoxArchivoOriginal"></div>
               </div>
+              <div id="detResumenDepuracionMat" style="display:none; margin-bottom:14px;"></div>
 
               <div style="max-height:360px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
                 <table class="compras-table">
@@ -618,6 +654,165 @@
           </div>
         </div>
       </div>
+
+      <!-- MODAL: BASE DE STOCK DEPÓSITO (CARGA MANUAL, IMPORTACIÓN EXCEL, CRUCE DE COMPRAS E HISTORIAL) -->
+      <div id="modalStockDeposito" class="modal-overlay">
+        <div class="modal-dialog large" style="max-width:1120px; display:flex; flex-direction:column; max-height:92vh;">
+          <div class="modal-head" style="background:#FFFFFF; flex-shrink:0;">
+            <div>
+              <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+                <span>📦</span> Base de Stock Depósito — Control de Inventario Celltrex
+              </div>
+              <div style="font-size:0.78rem; color:var(--celltrex-text-muted); margin-top:2px;">
+                Carga manual de materiales, cruce automático con compras del sitio <b>"Stock Depósito"</b> y descuento automático al tildar solicitudes.
+              </div>
+            </div>
+            <button class="modal-close" data-close-modal="modalStockDeposito">&times;</button>
+          </div>
+          <div class="modal-body" style="padding:20px 24px; overflow-y:auto; flex:1;">
+            <!-- Sub-pestañas de Stock -->
+            <div class="stock-subtabs">
+              <button type="button" class="stock-subtab-btn active" data-stock-tab="stockTabInventario">
+                📊 Inventario Actual (<span id="stockTabCountInv">0</span>)
+              </button>
+              <button type="button" class="stock-subtab-btn" data-stock-tab="stockTabCruceCompras">
+                🔄 Cruce de Compras a "Stock Depósito" (<span id="stockTabCountCruce">0</span>)
+              </button>
+              <button type="button" class="stock-subtab-btn" data-stock-tab="stockTabMovimientos">
+                📜 Historial de Movimientos
+              </button>
+            </div>
+
+            <!-- SUB-TAB 1: INVENTARIO ACTUAL -->
+            <div id="stockTabInventario" class="stock-subtab-pane">
+              <!-- Formulario de Alta / Edición Manual -->
+              <div style="background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; padding:14px 16px; margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                  <span id="stockFormTitle" style="font-weight:800; font-size:0.86rem; color:var(--celltrex-navy);">
+                    ➕ Cargar / Sumar Material Manualmente al Stock
+                  </span>
+                  <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="file" id="inputImportStockExcel" accept=".xlsx, .xls, .csv" style="display:none;" />
+                    <button type="button" id="btnImportStockExcel" class="btn-celltrex-primary" style="background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); padding:5px 12px; font-size:0.76rem;">
+                      📥 Importar Stock desde Excel
+                    </button>
+                    <button type="button" id="btnCancelEditStock" style="display:none; background:none; border:none; color:#DC2626; font-weight:700; font-size:0.78rem; cursor:pointer;">
+                      ✕ Cancelar Edición
+                    </button>
+                  </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 2fr 1.2fr 0.7fr 0.7fr 0.7fr 1fr auto; gap:8px; align-items:end;">
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Descripción del Material *</label>
+                    <input type="text" id="stockInpDesc" class="filter-input" placeholder="Ej: Cable unipolar 4mm IRAM" style="width:100%; padding:7px 10px; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Rubro</label>
+                    <select id="stockInpRubro" class="filter-select" style="width:100%; padding:7px 8px; font-size:0.82rem;">
+                      <option value="">Auto (IA)</option>
+                      <option value="Materiales Eléctricos">Materiales Eléctricos</option>
+                      <option value="Bulonería y Fijaciones">Bulonería y Fijaciones</option>
+                      <option value="Pinturería y Acabados">Pinturería y Acabados</option>
+                      <option value="Metalurgia y Perfilería">Metalurgia y Perfilería</option>
+                      <option value="Herramientas y EPP">Herramientas y EPP</option>
+                      <option value="Sanitarios y Plomería">Sanitarios y Plomería</option>
+                      <option value="Otros / Varios">Otros / Varios</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Cantidad *</label>
+                    <input type="number" id="stockInpCant" class="filter-input" placeholder="0" min="0" step="any" style="width:100%; padding:7px 8px; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Unidad</label>
+                    <input type="text" id="stockInpUnid" class="filter-input" value="u" placeholder="m / u / kg" style="width:100%; padding:7px 8px; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Stock Mín.</label>
+                    <input type="number" id="stockInpMin" class="filter-input" placeholder="0" min="0" step="any" style="width:100%; padding:7px 8px; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <label style="font-size:0.72rem; font-weight:700; color:var(--celltrex-text-muted); display:block; margin-bottom:3px;">Ubicación</label>
+                    <input type="text" id="stockInpUbic" class="filter-input" placeholder="Estantería A1" style="width:100%; padding:7px 8px; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <button type="button" id="btnGuardarStockManual" class="btn-celltrex-accent" style="padding:8px 14px; font-size:0.82rem; white-space:nowrap;">
+                      💾 Guardar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Filtros de Inventario -->
+              <div style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+                <input type="text" id="stockSearchInput" class="filter-input" placeholder="🔍 Buscar material, código o ubicación..." style="flex:1; min-width:220px;" />
+                <select id="stockFilterRubro" class="filter-select">
+                  <option value="">Todos los Rubros</option>
+                  <option value="Materiales Eléctricos">⚡ Eléctricos</option>
+                  <option value="Bulonería y Fijaciones">🔩 Bulonería</option>
+                  <option value="Pinturería y Acabados">🎨 Pinturería</option>
+                  <option value="Metalurgia y Perfilería">🏗️ Metalurgia</option>
+                  <option value="Herramientas y EPP">🧰 Herramientas / EPP</option>
+                  <option value="Sanitarios y Plomería">🚿 Sanitarios</option>
+                  <option value="Otros / Varios">Otros / Varios</option>
+                </select>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:700; color:#B45309; cursor:pointer; background:#FFFBEB; padding:6px 12px; border-radius:8px; border:1px solid #FDE68A;">
+                  <input type="checkbox" id="stockFilterBajo" style="accent-color:#D97706;" />
+                  Solo stock bajo / agotado
+                </label>
+              </div>
+
+              <!-- Tabla de Stock -->
+              <div style="max-height:360px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
+                <table class="compras-table" style="font-size:0.82rem;">
+                  <thead>
+                    <tr>
+                      <th style="padding:10px 12px;">Código</th>
+                      <th style="padding:10px 12px;">Material</th>
+                      <th style="padding:10px 12px;">Rubro</th>
+                      <th style="padding:10px 12px;">Ubicación</th>
+                      <th style="padding:10px 12px;">Disponible</th>
+                      <th style="padding:10px 12px; text-align:right;">Acciones Rápidas</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stockTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 2: CRUCE DE COMPRAS A "STOCK DEPÓSITO" -->
+            <div id="stockTabCruceCompras" class="stock-subtab-pane" style="display:none;">
+              <div style="background:#F0FDFA; border:1px solid #99F6E4; border-radius:10px; padding:14px 16px; margin-bottom:16px; font-size:0.83rem; color:#115E59;">
+                <b>🔄 Cruce Automático de Compras para "Stock Depósito":</b> Aquí aparecen todas las solicitudes cuyo sitio destino es <b>"Stock Depósito"</b>. Cuando la solicitud pasa al estado <b>Retirado</b>, el sistema ingresa sus ítems automáticamente al inventario; también puedes ejecutar el cruce manualmente desde aquí en cuanto recibas la mercadería.
+              </div>
+              <div id="stockCruceListContainer" style="display:flex; flex-direction:column; gap:12px;">
+                <!-- Renderizado dinámico -->
+              </div>
+            </div>
+
+            <!-- SUB-TAB 3: HISTORIAL DE MOVIMIENTOS -->
+            <div id="stockTabMovimientos" class="stock-subtab-pane" style="display:none;">
+              <div style="max-height:420px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
+                <table class="compras-table" style="font-size:0.8rem;">
+                  <thead>
+                    <tr>
+                      <th style="padding:8px 12px;">Fecha</th>
+                      <th style="padding:8px 12px;">Tipo</th>
+                      <th style="padding:8px 12px;">Material</th>
+                      <th style="padding:8px 12px;">Variación</th>
+                      <th style="padding:8px 12px;">Stock Final</th>
+                      <th style="padding:8px 12px;">Motivo / Referencia</th>
+                      <th style="padding:8px 12px;">Usuario</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stockMovimientosBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     `;
 
     // Inyectar el botón conmutador en el Header de la aplicación principal
@@ -776,7 +971,7 @@
     }
   }
 
-  // Renderizar Tarjetas de KPIs (con discriminación CLARO y TECO)
+  // Renderizar Tarjetas de KPIs (con discriminación CLARO, TECO y Revisión Depósito)
   function renderKpis() {
     const kpiBox = document.getElementById('comprasKpisContainer');
     if (!kpiBox) return;
@@ -784,11 +979,11 @@
     const total = state.solicitudes.length;
     const countClaro = state.solicitudes.filter(s => (s.proceso || 'CLARO').toUpperCase() === 'CLARO').length;
     const countTeco = state.solicitudes.filter(s => (s.proceso || 'CLARO').toUpperCase() === 'TECO').length;
+    const enDeposito = state.solicitudes.filter(s => s.estado === 'revision_deposito').length;
     const solicitadas = state.solicitudes.filter(s => s.estado === 'solicitado').length;
     const presupuestadas = state.solicitudes.filter(s => s.estado === 'presupuestado').length;
     const aprobadas = state.solicitudes.filter(s => s.estado === 'aprobado' || s.estado === 'comprado').length;
-    const preparacion = state.solicitudes.filter(s => s.estado === 'en_preparacion').length;
-    const listas = state.solicitudes.filter(s => s.estado === 'listo_retirar' || s.estado === 'retirado').length;
+    const listas = state.solicitudes.filter(s => ['listo_retirar', 'retirado', 'cubierto_deposito'].includes(s.estado)).length;
 
     kpiBox.innerHTML = `
       <div class="compras-kpi-card" data-filter="" data-proceso="">
@@ -796,6 +991,14 @@
         <div class="kpi-content">
           <span class="kpi-value">${total}</span>
           <span class="kpi-label">Total Solicitudes</span>
+        </div>
+      </div>
+
+      <div class="compras-kpi-card" data-filter="revision_deposito" data-proceso="" style="border-left: 4px solid #4F46E5; cursor:pointer;" title="Solicitudes pendientes de control de stock en Depósito">
+        <div class="kpi-icon" style="background:#E0E7FF; color:#3730A3;">🏭</div>
+        <div class="kpi-content">
+          <span class="kpi-value" style="color:#3730A3;">${enDeposito}</span>
+          <span class="kpi-label">En Revisión Depósito</span>
         </div>
       </div>
 
@@ -819,7 +1022,7 @@
         <div class="kpi-icon amber">⏳</div>
         <div class="kpi-content">
           <span class="kpi-value">${solicitadas}</span>
-          <span class="kpi-label">Nuevas p/ Cotizar</span>
+          <span class="kpi-label">Listas p/ Compras</span>
         </div>
       </div>
 
@@ -893,6 +1096,7 @@
     state.solicitudes.forEach(sol => {
       const badgeClase = getBadgeClassForEstado(sol.estado);
       const itemsCount = sol.items ? sol.items.length : 0;
+      const origCount = sol.items_originales ? sol.items_originales.length : itemsCount;
       const rubrosBadges = (sol.rubros || []).map(r => `
         <span style="font-size:0.7rem; font-weight:700; background:#F1F5F9; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">
           ${r}
@@ -908,6 +1112,23 @@
         ? '<span class="badge-status" style="background:#DBEAFE; color:#1D4ED8; border:1px solid #93C5FD; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔵 TECO</span>'
         : '<span class="badge-status" style="background:#FFE4E6; color:#BE123C; border:1px solid #FDA4AF; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔴 CLARO</span>';
 
+      const esStockSite = sol.sitio_id === 'sitio_stock_deposito' || (sol.sitio_name || '').toLowerCase().includes('stock dep');
+      const sitioDotColor = esStockSite ? '#0D9488' : '#00A8B5';
+      const stockIngresadoTag = esStockSite && sol.ingresado_a_stock
+        ? '<div style="font-size:0.68rem; color:#0F766E; font-weight:800; margin-top:2px;">✅ Ingresado a Stock</div>'
+        : '';
+
+      const depNote = sol.deposito_revisado && !esStockSite && sol.revision_deposito
+        ? `<div style="font-size:0.68rem; color:#0F766E; font-weight:700;">🏭 Depurado (${origCount} → ${itemsCount} a comprar)</div>`
+        : '';
+
+      const actionBtnText = sol.estado === 'revision_deposito'
+        ? '🏭 Revisar Stock ➜'
+        : 'Ver y Gestionar ➜';
+      const actionBtnStyle = sol.estado === 'revision_deposito'
+        ? 'padding:6px 12px; font-size:0.8rem; background:#4F46E5;'
+        : 'padding:6px 12px; font-size:0.8rem;';
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>
@@ -917,19 +1138,23 @@
           </div>
         </td>
         <td>
-          <span class="badge-sitio">
-            <span class="badge-sitio-dot" style="background:#00A8B5;"></span>
+          <span class="badge-sitio" style="${esStockSite ? 'background:#CCFBF1; color:#0F766E; font-weight:800;' : ''}">
+            <span class="badge-sitio-dot" style="background:${sitioDotColor};"></span>
             ${sol.sitio_name}
           </span>
+          ${stockIngresadoTag}
         </td>
         <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${rubrosBadges || '-'}</div></td>
-        <td><b style="color:var(--celltrex-navy);">${itemsCount}</b> materiales</td>
+        <td>
+          <b style="color:var(--celltrex-navy);">${itemsCount}</b> materiales
+          ${depNote}
+        </td>
         <td style="font-size:0.82rem;">${sol.created_by?.name || 'Solicitante'}</td>
         <td><span class="badge-status ${badgeClase}">${sol.estado_label || sol.estado}</span></td>
         <td style="font-size:0.78rem; color:var(--celltrex-text-muted);">${fechaFmt}</td>
         <td style="text-align:right;">
-          <button class="btn-celltrex-primary btn-ver-detalle" data-id="${sol.id}" style="padding:6px 12px; font-size:0.8rem;">
-            Ver y Gestionar ➜
+          <button class="btn-celltrex-primary btn-ver-detalle" data-id="${sol.id}" style="${actionBtnStyle}">
+            ${actionBtnText}
           </button>
         </td>
       `;
@@ -941,6 +1166,8 @@
 
   function getBadgeClassForEstado(estado) {
     switch (estado) {
+      case 'revision_deposito': return 'badge-deposito';
+      case 'cubierto_deposito': return 'badge-cubierto-dep';
       case 'solicitado': return 'badge-solicitado';
       case 'enviado_proveedor': return 'badge-enviado';
       case 'presupuestado': return 'badge-presupuestado';
@@ -1006,7 +1233,7 @@
     });
   }
 
-  // Procesamiento de Archivo Excel con SheetJS en el navegador
+  // Procesamiento de Archivo Excel o PDF en el navegador
   function setupExcelDropzone() {
     const dropzone = document.getElementById('excelDropzone');
     const fileInput = document.getElementById('inputFileExcel');
@@ -1025,15 +1252,133 @@
       e.preventDefault();
       dropzone.classList.remove('dragover');
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        procesarArchivoExcel(e.dataTransfer.files[0]);
+        procesarArchivoMateriales(e.dataTransfer.files[0]);
       }
     });
 
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) {
-        procesarArchivoExcel(e.target.files[0]);
+        procesarArchivoMateriales(e.target.files[0]);
       }
     });
+  }
+
+  function procesarArchivoMateriales(file) {
+    const badgeArch = document.getElementById('archivoCargadoBadge');
+    if (badgeArch) badgeArch.textContent = `📎 Archivo seleccionado: ${file.name}`;
+
+    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+    if (isPdf) {
+      procesarArchivoPDF(file);
+    } else {
+      procesarArchivoExcel(file);
+    }
+  }
+
+  async function procesarArchivoPDF(file) {
+    const sourceLbl = document.getElementById('previewSourceLabel');
+    if (typeof pdfjsLib === 'undefined') {
+      alert('La librería PDF.js está cargando. Puedes volver a intentar o cargar los ítems con "+ Agregar Ítem Manualmente".');
+      return;
+    }
+
+    try {
+      if (sourceLbl) sourceLbl.textContent = '⏳ Leyendo texto del PDF...';
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+      const allLines = [];
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        // Agrupar fragmentos de texto por línea (coordenada Y)
+        const linesByY = [];
+        for (const item of content.items) {
+          const txt = (item.str || '').trim();
+          if (!txt) continue;
+          const y = Math.round(item.transform[5] / 4) * 4;
+          const x = item.transform[4];
+          let line = linesByY.find(l => Math.abs(l.y - y) <= 4);
+          if (!line) {
+            line = { y, parts: [] };
+            linesByY.push(line);
+          }
+          line.parts.push({ x, txt });
+        }
+        linesByY.sort((a, b) => b.y - a.y);
+        for (const l of linesByY) {
+          l.parts.sort((a, b) => a.x - b.x);
+          const joined = l.parts.map(pt => pt.txt).join(' ').replace(/\s+/g, ' ').trim();
+          if (joined.length >= 3) allLines.push(joined);
+        }
+      }
+
+      const items = parsearLineasPDF(allLines);
+      if (items.length === 0) {
+        alert('El PDF se adjuntó pero no se detectaron filas tabulares de materiales (posiblemente sea una imagen escaneada). Puedes agregar los ítems manualmente con "+ Agregar Ítem Manualmente".');
+        if (state.itemsNuevaSolicitud.length === 0) {
+          state.itemsNuevaSolicitud.push({
+            id: 'item_1',
+            descripcion: '',
+            cantidad: 1,
+            unidad: 'u',
+            rubro_sugerido: 'Varios / General'
+          });
+        }
+      } else {
+        state.itemsNuevaSolicitud = items;
+      }
+
+      if (sourceLbl) sourceLbl.textContent = `📄 Extraído de PDF (${items.length} ítems)`;
+      renderPreviewItems();
+    } catch (err) {
+      console.error('Error procesando PDF:', err);
+      alert('No se pudo extraer texto del PDF (' + err.message + '). El archivo queda adjunto y puedes cargar los ítems manualmente.');
+    }
+  }
+
+  function parsearLineasPDF(lines) {
+    const items = [];
+    const ignoreRe = /^(celltrex|solicitud|fecha|sitio|obra|pagina|página|item|ítem|descripcion|descripción|materiales|listado|cantidad|unidad|total|subtotal|presupuesto|observaciones)/i;
+    const unitsPattern = '(mts?|metros?|m|unid(?:ades)?|u|ud|pcs|kg|kilos?|gr|lt|lts|litros?|cajas?|rollos?|barras?|bolsas?|juegos?|pares?)';
+
+    for (const rawLine of lines) {
+      const line = rawLine.replace(/^[•\-\*\u2022]\s*/, '').trim();
+      if (line.length < 4 || ignoreRe.test(line)) continue;
+
+      let desc = '';
+      let cant = 1;
+      let unid = 'u';
+
+      // Patrón 1: "5 m Cable unipolar 4mm" o "10 u Bulones..."
+      const mStart = line.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${unitsPattern}?\\s+(?:de\\s+)?(.+)$`, 'i'));
+      // Patrón 2: "Cable unipolar 4mm   5   m" o "Cable unipolar 4mm x 5 m"
+      const mEnd = line.match(new RegExp(`^(.+?)\\s*(?:x|-|\\|)?\\s+(\\d+(?:[.,]\\d+)?)\\s*${unitsPattern}?$`, 'i'));
+
+      if (mEnd && mEnd[1].trim().length >= 3 && !/^\d+$/.test(mEnd[1].trim())) {
+        desc = mEnd[1].replace(/^\d+[\.)\-\s]+/, '').trim();
+        cant = parseFloat(mEnd[2].replace(',', '.')) || 1;
+        unid = (mEnd[3] || 'u').trim();
+      } else if (mStart && mStart[3].trim().length >= 3) {
+        cant = parseFloat(mStart[1].replace(',', '.')) || 1;
+        unid = (mStart[2] || 'u').trim();
+        desc = mStart[3].trim();
+      } else if (/[a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,}/.test(line)) {
+        // Línea de texto material sin cantidad explícita
+        desc = line.replace(/^\d+[\.)\-\s]+/, '').trim();
+      }
+
+      if (desc && desc.length >= 3 && !ignoreRe.test(desc)) {
+        items.push({
+          id: `item_${items.length + 1}`,
+          descripcion: desc,
+          cantidad: cant,
+          unidad: unid || 'u',
+          rubro_sugerido: clasificarRubroLocal(desc)
+        });
+      }
+    }
+    return items;
   }
 
   function procesarArchivoExcel(file) {
@@ -1102,6 +1447,8 @@
         }
 
         state.itemsNuevaSolicitud = items;
+        const sourceLbl = document.getElementById('previewSourceLabel');
+        if (sourceLbl) sourceLbl.textContent = `📊 Lectura Excel (${items.length} ítems)`;
         renderPreviewItems();
       } catch (err) {
         console.error('Error al procesar Excel:', err);
@@ -1114,10 +1461,10 @@
   // Clasificación rápida en cliente para previsualización inmediata
   function clasificarRubroLocal(desc) {
     const d = (desc || '').toLowerCase();
-    if (d.includes('cable') || d.includes('termica') || d.includes('corrugado') || d.includes('canaleta') || d.includes('enchufe') || d.includes('led')) {
+    if (d.includes('cable') || d.includes('termica') || d.includes('corrugado') || d.includes('canaleta') || d.includes('enchufe') || d.includes('led') || d.includes('cinta aisl')) {
       return 'Materiales Eléctricos';
     }
-    if (d.includes('bulon') || d.includes('tornillo') || d.includes('tuerca') || d.includes('arandela') || d.includes('grower') || d.includes('tarugo')) {
+    if (d.includes('bulon') || d.includes('tornillo') || d.includes('tuerca') || d.includes('arandela') || d.includes('grower') || d.includes('tarugo') || d.includes('varilla')) {
       return 'Bulonería y Fijaciones';
     }
     if (d.includes('pintura') || d.includes('latex') || d.includes('esmalte') || d.includes('thinner') || d.includes('antioxido') || d.includes('pincel')) {
@@ -1135,24 +1482,60 @@
     const count = document.getElementById('previewCountItems');
     if (!box || !tbody) return;
 
-    box.style.display = 'block';
+    box.style.display = state.itemsNuevaSolicitud.length > 0 ? 'block' : 'none';
     count.textContent = state.itemsNuevaSolicitud.length;
     tbody.innerHTML = '';
 
-    state.itemsNuevaSolicitud.slice(0, 50).forEach((it, idx) => {
-      tbody.innerHTML += `
-        <tr>
-          <td style="padding:6px 12px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
-          <td style="padding:6px 12px; font-weight:600; color:var(--celltrex-navy);">${it.descripcion}</td>
-          <td style="padding:6px 12px; font-weight:700;">${it.cantidad}</td>
-          <td style="padding:6px 12px; color:var(--celltrex-text-muted);">${it.unidad}</td>
-          <td style="padding:6px 12px;">
-            <span style="font-size:0.75rem; font-weight:700; background:#E0F2FE; color:var(--celltrex-navy); padding:2px 6px; border-radius:6px;">
-              ${it.rubro_sugerido}
-            </span>
-          </td>
-        </tr>
+    state.itemsNuevaSolicitud.slice(0, 100).forEach((it, idx) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="padding:6px 10px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
+        <td style="padding:4px 8px;">
+          <input type="text" class="filter-input prev-inp-desc" data-idx="${idx}" value="${(it.descripcion || '').replace(/"/g, '&quot;')}" placeholder="Descripción del material..." style="width:100%; padding:4px 8px; font-size:0.8rem;" />
+        </td>
+        <td style="padding:4px 8px;">
+          <input type="number" class="filter-input prev-inp-cant" data-idx="${idx}" value="${it.cantidad}" min="0.01" step="any" style="width:76px; padding:4px 6px; font-size:0.8rem; font-weight:700; text-align:center;" />
+        </td>
+        <td style="padding:4px 8px;">
+          <input type="text" class="filter-input prev-inp-unid" data-idx="${idx}" value="${(it.unidad || 'u').replace(/"/g, '&quot;')}" style="width:62px; padding:4px 6px; font-size:0.8rem; text-align:center;" />
+        </td>
+        <td style="padding:6px 10px;">
+          <span style="font-size:0.72rem; font-weight:700; background:#E0F2FE; color:var(--celltrex-navy); padding:2px 6px; border-radius:6px;">
+            ${it.rubro_sugerido || clasificarRubroLocal(it.descripcion)}
+          </span>
+        </td>
+        <td style="padding:4px 8px; text-align:center;">
+          <button type="button" class="btn-del-prev-item" data-idx="${idx}" style="background:none; border:none; color:#DC2626; font-weight:800; cursor:pointer; font-size:0.95rem;" title="Quitar ítem">&times;</button>
+        </td>
       `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('.prev-inp-desc').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        state.itemsNuevaSolicitud[i].descripcion = e.target.value;
+        state.itemsNuevaSolicitud[i].rubro_sugerido = clasificarRubroLocal(e.target.value);
+      });
+    });
+    tbody.querySelectorAll('.prev-inp-cant').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        state.itemsNuevaSolicitud[i].cantidad = parseFloat(e.target.value) || 1;
+      });
+    });
+    tbody.querySelectorAll('.prev-inp-unid').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        state.itemsNuevaSolicitud[i].unidad = e.target.value || 'u';
+      });
+    });
+    tbody.querySelectorAll('.btn-del-prev-item').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        state.itemsNuevaSolicitud.splice(i, 1);
+        renderPreviewItems();
+      });
     });
   }
 
@@ -1182,8 +1565,9 @@
       return;
     }
 
-    if (state.itemsNuevaSolicitud.length === 0) {
-      alert('Debes cargar una planilla Excel con la lista de materiales antes de enviar.');
+    const itemsValidos = (state.itemsNuevaSolicitud || []).filter(it => (it.descripcion || '').trim().length > 0);
+    if (itemsValidos.length === 0) {
+      alert('Debes cargar un archivo Excel/PDF o agregar al menos un material en la lista antes de enviar.');
       return;
     }
 
@@ -1199,7 +1583,7 @@
       formData.append('sitio_name', sitioName);
       formData.append('rubros', JSON.stringify(rubros));
       formData.append('observaciones_solicitante', obs);
-      formData.append('items', JSON.stringify(state.itemsNuevaSolicitud));
+      formData.append('items', JSON.stringify(itemsValidos));
       formData.append('user', JSON.stringify(state.currentUser));
 
       if (fileInput && fileInput.files && fileInput.files[0]) {
@@ -1217,9 +1601,16 @@
         state.itemsNuevaSolicitud = [];
         document.getElementById('modalTextObservaciones').value = '';
         document.getElementById('boxPreviewItemsExcel').style.display = 'none';
+        if (fileInput) fileInput.value = '';
+        const badgeArch = document.getElementById('archivoCargadoBadge');
+        if (badgeArch) badgeArch.textContent = '';
         await loadSolicitudes();
         await loadNotificaciones();
-        alert(`✅ Solicitud ${json.data.codigo} creada con éxito.\nSe notificó al Encargado de Compras.`);
+        if (json.data.estado === 'revision_deposito') {
+          alert(`✅ Solicitud ${json.data.codigo} creada con éxito.\n\n🏭 Fue derivada primero al Encargado de Depósito para controlar stock disponible antes de pasar a Compras.`);
+        } else {
+          alert(`✅ Solicitud ${json.data.codigo} (Reposición Stock Depósito) creada con éxito.\n\n🛒 Se notificó directamente al Encargado de Compras.`);
+        }
       } else {
         alert('Error al crear solicitud: ' + (json.error || 'Desconocido'));
       }
@@ -1228,13 +1619,52 @@
       alert('Error de conexión al enviar solicitud');
     } finally {
       btn.disabled = false;
-      btn.textContent = '🚀 Generar y Enviar Solicitud';
+      btn.textContent = '🚀 Generar y Enviar a Depósito / Compras';
     }
+  }
+
+  // Helper de normalización y cruce local con Stock Depósito
+  function normalizarTextoLocal(txt) {
+    return (txt || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function encontrarMejorMatchStockLocal(descripcion) {
+    const descNorm = normalizarTextoLocal(descripcion);
+    if (!descNorm || !state.stock || state.stock.length === 0) return null;
+
+    const exact = state.stock.find(s => normalizarTextoLocal(s.descripcion) === descNorm);
+    if (exact) return exact;
+
+    const palabras = descNorm.split(' ').filter(w => w.length > 2);
+    if (palabras.length === 0) return null;
+
+    let best = null;
+    let bestScore = 0;
+    for (const s of state.stock) {
+      const sNorm = normalizarTextoLocal(s.descripcion);
+      const sPalabras = sNorm.split(' ').filter(w => w.length > 2);
+      let hits = 0;
+      for (const p of palabras) { if (sNorm.includes(p)) hits++; }
+      let revHits = 0;
+      for (const sp of sPalabras) { if (descNorm.includes(sp)) revHits++; }
+      const score = (hits / palabras.length) * 0.65 + (sPalabras.length > 0 ? (revHits / sPalabras.length) * 0.35 : 0);
+      if (score > bestScore && score >= 0.45) {
+        bestScore = score;
+        best = s;
+      }
+    }
+    return best;
   }
 
   // Modal de Detalle de Solicitud
   async function abrirDetalleSolicitud(id) {
     try {
+      await loadStock();
       const res = await fetch(`/api/compras/solicitudes/${id}`);
       const json = await res.json();
       if (!json.success || !json.data) {
@@ -1266,12 +1696,30 @@
       document.getElementById('detCountItems').textContent = sol.items ? sol.items.length : 0;
       document.getElementById('detObservacionesText').textContent = sol.observaciones_solicitante || 'Sin observaciones.';
 
+      // Pill de estado en pestaña Depósito
+      const depPill = document.getElementById('detDepositoStatusPill');
+      if (depPill) {
+        const esStockSite = sol.sitio_id === 'sitio_stock_deposito' || (sol.sitio_name || '').toLowerCase().includes('stock dep');
+        if (esStockSite) {
+          depPill.innerHTML = sol.ingresado_a_stock
+            ? '<span style="background:#DCFCE7; color:#166534; padding:1px 6px; border-radius:8px; font-weight:800;">✅ Ingresado</span>'
+            : '<span style="background:#CCFBF1; color:#0F766E; padding:1px 6px; border-radius:8px; font-weight:800;">📦 Reposición</span>';
+        } else if (sol.estado === 'revision_deposito') {
+          depPill.innerHTML = '<span style="background:#E0E7FF; color:#3730A3; padding:1px 6px; border-radius:8px; font-weight:800;">⏳ Pendiente</span>';
+        } else if (sol.deposito_revisado) {
+          depPill.innerHTML = '<span style="background:#DCFCE7; color:#166534; padding:1px 6px; border-radius:8px; font-weight:800;">✅ Depurado</span>';
+        } else {
+          depPill.innerHTML = '';
+        }
+      }
+
       // Archivo original
       const boxArch = document.getElementById('detBoxArchivoOriginal');
       if (sol.archivo_original && sol.archivo_original.url) {
+        const extLabel = (sol.archivo_original.originalname || '').toLowerCase().endsWith('.pdf') ? 'PDF' : 'Excel';
         boxArch.innerHTML = `
           <a href="${sol.archivo_original.url}" target="_blank" class="btn-celltrex-primary" style="padding:6px 12px; font-size:0.78rem; text-decoration:none;">
-            📥 Descargar Excel Original
+            📥 Descargar ${extLabel} Original
           </a>
         `;
       } else {
@@ -1288,12 +1736,11 @@
       const tieneEstadoObs = sol.estado === 'con_observaciones';
       const tieneHistorialObs = (sol.historial_cambios || []).some(h => (h.accion || '').toLowerCase().includes('observacion') || (h.detalle || '').toLowerCase().includes('observación'));
 
-      // Buscar el último comentario o motivo relevante de observación/modificación
       const ultimoComentario = (sol.comentarios || [])
         .slice().reverse()
         .find(c => c.archivo || (c.mensaje && (c.tipo === 'estado' || c.mensaje.toLowerCase().includes('observac'))))?.mensaje || '';
 
-      if (tieneArchivoAjuste || tieneEstadoObs || (tieneHistorialObs && sol.estado !== 'solicitado')) {
+      if (tieneArchivoAjuste || tieneEstadoObs || (tieneHistorialObs && sol.estado !== 'solicitado' && sol.estado !== 'revision_deposito')) {
         if (bannerAjuste) {
           bannerAjuste.style.display = 'block';
 
@@ -1334,24 +1781,73 @@
         if (bannerAjuste) bannerAjuste.style.display = 'none';
       }
 
-      // Tab 1: Tabla de Materiales
+      // Tab 0: Revisión y Control de Depósito
+      renderTabDeposito(sol);
+
+      // Resumen de depuración en Tab Materiales
+      const boxResumenDep = document.getElementById('detResumenDepuracionMat');
+      if (boxResumenDep) {
+        if (sol.deposito_revisado && sol.revision_deposito) {
+          const rd = sol.revision_deposito;
+          boxResumenDep.style.display = 'block';
+          boxResumenDep.innerHTML = `
+            <div style="background:#ECFDF5; border:1px solid #6EE7B7; border-left:4px solid #059669; border-radius:8px; padding:10px 14px; font-size:0.82rem; color:#065F46; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <b>🏭 Pedido Depurado por Depósito (${rd.usuario_nombre}):</b>
+                De <b>${rd.total_items_originales}</b> ítems pedidos originalmente, <b>${rd.items_cubiertos_total}</b> se cubrieron totalmente y <b>${rd.items_cubiertos_parcial}</b> parcialmente desde Stock Depósito.
+                Abajo figura únicamente el saldo depurado (<b>${rd.items_a_comprar} ítems</b>) que debe cotizar Compras.
+                ${rd.observaciones ? `<div style="margin-top:4px; font-style:italic;">Nota Depósito: "${rd.observaciones}"</div>` : ''}
+              </div>
+            </div>
+          `;
+        } else if (sol.estado === 'revision_deposito') {
+          boxResumenDep.style.display = 'block';
+          boxResumenDep.innerHTML = `
+            <div style="background:#EEF2FF; border:1px solid #A5B4FC; border-left:4px solid #4F46E5; border-radius:8px; padding:10px 14px; font-size:0.82rem; color:#3730A3;">
+              <b>⏳ Pendiente de Revisión de Depósito:</b> Esta solicitud todavía debe pasar por el <b>Encargado de Depósito</b> (pestaña <b>🏭 Control Depósito</b>) para descontar stock disponible antes de derivarse a Compras.
+            </div>
+          `;
+        } else {
+          boxResumenDep.style.display = 'none';
+        }
+      }
+
+      // Tab 1: Tabla de Materiales a Comprar (Depurados)
       const tbodyItems = document.getElementById('detTableItemsBody');
       tbodyItems.innerHTML = '';
-      (sol.items || []).forEach((it, idx) => {
-        tbodyItems.innerHTML += `
+      if (!sol.items || sol.items.length === 0) {
+        tbodyItems.innerHTML = `
           <tr>
-            <td style="padding:8px 12px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
-            <td style="padding:8px 12px; font-weight:600; color:var(--celltrex-navy);">${it.descripcion}</td>
-            <td style="padding:8px 12px; font-weight:700;">${it.cantidad}</td>
-            <td style="padding:8px 12px; color:var(--celltrex-text-muted);">${it.unidad}</td>
-            <td style="padding:8px 12px;">
-              <span style="font-size:0.75rem; font-weight:700; background:#E0F2FE; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">
-                ${it.rubro_confirmado || it.rubro_sugerido || 'General'}
-              </span>
+            <td colspan="5" style="text-align:center; padding:24px; color:#065F46; font-weight:700; background:#ECFDF5;">
+              ✅ Todos los materiales fueron cubiertos 100% por el Stock Depósito. No queda saldo pendiente de compra.
             </td>
           </tr>
         `;
-      });
+      } else {
+        (sol.items || []).forEach((it, idx) => {
+          const origQty = it.cantidad_original;
+          const depQty = it.cantidad_deposito || 0;
+          const extraNote = (depQty > 0 && origQty)
+            ? `<div style="font-size:0.71rem; color:#0F766E; font-weight:700;">Pedido orig.: ${origQty} ${it.unidad} | En depósito: -${depQty} ${it.unidad}</div>`
+            : '';
+          tbodyItems.innerHTML += `
+            <tr>
+              <td style="padding:8px 12px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
+              <td style="padding:8px 12px; font-weight:600; color:var(--celltrex-navy);">
+                ${it.descripcion}
+                ${extraNote}
+              </td>
+              <td style="padding:8px 12px; font-weight:800; color:#0E4D5D;">${it.cantidad}</td>
+              <td style="padding:8px 12px; color:var(--celltrex-text-muted);">${it.unidad}</td>
+              <td style="padding:8px 12px;">
+                <span style="font-size:0.75rem; font-weight:700; background:#E0F2FE; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">
+                  ${it.rubro_confirmado || it.rubro_sugerido || 'General'}
+                </span>
+              </td>
+            </tr>
+          `;
+        });
+      }
 
       // Tab 2: Clasificación IA por Rubro
       renderTabClasificacionIA(sol);
@@ -1362,14 +1858,887 @@
       // Tab 5: Historial y Auditoría
       renderTabHistorial(sol);
 
-      // Activar primera pestaña por defecto
-      activarTab('tabMateriales');
+      // Activar pestaña Depósito automáticamente si está pendiente de depósito o el usuario es encargado de depósito
+      if (sol.estado === 'revision_deposito' || state.currentUser?.role === 'deposito') {
+        activarTab('tabDeposito');
+      } else {
+        activarTab('tabMateriales');
+      }
 
       // Abrir modal
       document.getElementById('modalDetalleSolicitud').classList.add('active');
     } catch (err) {
       console.error('Error al abrir detalle:', err);
     }
+  }
+
+  // ====================================================================
+  // TAB 0: REVISIÓN DE DEPÓSITO (LISTA TILDABLE + CRUCE STOCK + DEPURACIÓN)
+  // ====================================================================
+  function renderTabDeposito(sol) {
+    const container = document.getElementById('detDepositoContainer');
+    const syncBanner = document.getElementById('detStockDepositoSyncBanner');
+    if (!container) return;
+
+    const esStockSite = sol.sitio_id === 'sitio_stock_deposito' || (sol.sitio_name || '').toLowerCase().includes('stock dep');
+
+    // Banner de cruce automático si el sitio es "Stock Depósito"
+    if (syncBanner) {
+      if (esStockSite) {
+        syncBanner.style.display = 'block';
+        if (sol.ingresado_a_stock) {
+          const resIng = sol.ingreso_stock_resumen || {};
+          syncBanner.innerHTML = `
+            <div style="background:#ECFDF5; border:1px solid #6EE7B7; border-left:5px solid #059669; border-radius:10px; padding:14px 16px;">
+              <div style="font-weight:800; color:#065F46; font-size:0.9rem;">✅ Compra Ingresada al Stock Depósito</div>
+              <div style="font-size:0.8rem; color:#047857; margin-top:4px;">
+                Los materiales de esta solicitud de reposición ya fueron cruzados e ingresados al inventario (${resIng.sumados || 0} sumados a stock existente, ${resIng.creados || 0} ítems nuevos) el ${sol.ingreso_stock_fecha ? new Date(sol.ingreso_stock_fecha).toLocaleString('es-AR') : '-'}.
+              </div>
+            </div>
+          `;
+        } else {
+          syncBanner.innerHTML = `
+            <div style="background:#F0FDFA; border:1px solid #5EEAD4; border-left:5px solid #0D9488; border-radius:10px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <div style="font-weight:800; color:#0F766E; font-size:0.9rem;">📦 Compra de Reposición para Sitio "Stock Depósito"</div>
+                <div style="font-size:0.8rem; color:#115E59; margin-top:3px;">
+                  Al marcar esta solicitud como <b>Retirado</b>, sus materiales se ingresarán automáticamente al Stock Depósito. También puedes ejecutar el cruce manual ahora si ya recibiste la mercadería.
+                </div>
+              </div>
+              <button type="button" id="btnIngresarSolAStockInline" class="btn-celltrex-accent" style="background:#0F766E; white-space:nowrap;">
+                📥 Cruzar e Ingresar al Stock Ahora
+              </button>
+            </div>
+          `;
+          syncBanner.querySelector('#btnIngresarSolAStockInline')?.addEventListener('click', () => ingresarSolicitudAStockUI(sol.id));
+        }
+      } else {
+        syncBanner.style.display = 'none';
+        syncBanner.innerHTML = '';
+      }
+    }
+
+    // Si es reposición de Stock Depósito, mostrar listado de ítems a reponer sin formulario de depuración
+    if (esStockSite) {
+      container.innerHTML = `
+        <div style="background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; padding:16px; font-size:0.84rem; color:var(--celltrex-text-muted);">
+          Esta solicitud corresponde a una reposición directa para el sitio <b>Stock Depósito</b>, por lo que no requiere depuración previa y pasa directamente al circuito de Compras.
+        </div>
+      `;
+      return;
+    }
+
+    const originales = (sol.items_originales && sol.items_originales.length > 0)
+      ? sol.items_originales
+      : (sol.items || []);
+
+    // Caso A: Ya fue revisada y depurada por Depósito -> Mostrar resumen completo
+    if (sol.deposito_revisado && sol.estado !== 'revision_deposito') {
+      const rd = sol.revision_deposito || {};
+      let rowsHtml = '';
+      originales.forEach((it, idx) => {
+        const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+        const cantDep = parseFloat(it.cantidad_deposito) || 0;
+        const cantComp = parseFloat(it.cantidad_a_comprar ?? (cantOrig - cantDep)) || 0;
+        const rowClass = cantComp === 0 ? 'dep-row-checked-full' : (cantDep > 0 ? 'dep-row-checked-partial' : '');
+        const statusPill = cantComp === 0
+          ? '<span style="background:#DCFCE7; color:#166534; padding:2px 8px; border-radius:10px; font-size:0.73rem; font-weight:800;">✅ 100% Depósito</span>'
+          : (cantDep > 0
+            ? '<span style="background:#FEF3C7; color:#92400E; padding:2px 8px; border-radius:10px; font-size:0.73rem; font-weight:800;">⚡ Parcial</span>'
+            : '<span style="background:#F1F5F9; color:#475569; padding:2px 8px; border-radius:10px; font-size:0.73rem; font-weight:700;">🛒 A Comprar</span>');
+
+        rowsHtml += `
+          <tr class="${rowClass}">
+            <td style="padding:8px 10px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
+            <td style="padding:8px 10px; font-weight:600; color:var(--celltrex-navy);">
+              ${it.descripcion}
+              ${it.stock_descontado ? `<div style="font-size:0.7rem; color:#0F766E; font-weight:700;">📉 Descontado de Stock: ${it.stock_item_desc || 'Base Depósito'}</div>` : ''}
+            </td>
+            <td style="padding:8px 10px; font-weight:700;">${cantOrig} ${it.unidad}</td>
+            <td style="padding:8px 10px; font-weight:800; color:#0F766E;">${cantDep > 0 ? `${cantDep} ${it.unidad}` : '-'}</td>
+            <td style="padding:8px 10px; font-weight:800; color:${cantComp > 0 ? '#BE123C' : '#15803D'};">${cantComp} ${it.unidad}</td>
+            <td style="padding:8px 10px;">${statusPill}</td>
+          </tr>
+        `;
+      });
+
+      container.innerHTML = `
+        <div style="background:#ECFDF5; border:1px solid #6EE7B7; border-radius:10px; padding:14px 18px; margin-bottom:16px;">
+          <div style="font-weight:800; color:#065F46; font-size:0.95rem;">
+            ✅ Control de Stock en Depósito Completado
+          </div>
+          <div style="font-size:0.82rem; color:#047857; margin-top:4px;">
+            Revisado por <b>${rd.usuario_nombre || 'Encargado de Depósito'}</b> el ${rd.fecha ? new Date(rd.fecha).toLocaleString('es-AR') : '-'}.
+            ${rd.observaciones ? `<br/><b>Observaciones:</b> "${rd.observaciones}"` : ''}
+          </div>
+          <div style="display:flex; gap:14px; margin-top:10px; flex-wrap:wrap; font-size:0.8rem; font-weight:700;">
+            <span style="background:#FFFFFF; padding:4px 10px; border-radius:8px; color:#0F172A;">Pedidos originalmente: ${rd.total_items_originales || originales.length}</span>
+            <span style="background:#DCFCE7; padding:4px 10px; border-radius:8px; color:#166534;">Cubiertos 100% Depósito: ${rd.items_cubiertos_total || 0}</span>
+            <span style="background:#FEF3C7; padding:4px 10px; border-radius:8px; color:#92400E;">Cubiertos Parcial: ${rd.items_cubiertos_parcial || 0}</span>
+            <span style="background:#E0F2FE; padding:4px 10px; border-radius:8px; color:#0369A1;">Enviados a Compras: ${rd.items_a_comprar ?? (sol.items || []).length}</span>
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--celltrex-border); border-radius:8px; overflow:hidden;">
+          <table class="compras-table" style="font-size:0.82rem;">
+            <thead>
+              <tr>
+                <th style="padding:8px 10px;">#</th>
+                <th style="padding:8px 10px;">Material Original</th>
+                <th style="padding:8px 10px;">Pedido Orig.</th>
+                <th style="padding:8px 10px;">Cubierto Depósito</th>
+                <th style="padding:8px 10px;">Saldo a Comprar</th>
+                <th style="padding:8px 10px;">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      return;
+    }
+
+    // Caso B: Pendiente de Revisión del Encargado de Depósito -> Checklist interactivo tildable!
+    const stockOptionsBase = state.stock.map(s =>
+      `<option value="${s.id}" data-cant="${s.cantidad}" data-unid="${s.unidad}">${s.codigo} — ${s.descripcion} (Disp: ${s.cantidad} ${s.unidad})</option>`
+    ).join('');
+
+    let checklistRows = '';
+    originales.forEach((it, idx) => {
+      const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 1;
+      const matchedStock = encontrarMejorMatchStockLocal(it.descripcion);
+      const matchedId = matchedStock ? matchedStock.id : '';
+      const matchedQty = matchedStock ? Number(matchedStock.cantidad || 0) : 0;
+
+      const stockBadgeHtml = matchedStock
+        ? `<span class="stock-level-pill ${matchedQty > 0 ? 'stock-level-ok' : 'stock-level-zero'}" id="depStockPill_${idx}">📦 Stock: ${matchedQty} ${matchedStock.unidad}</span>`
+        : `<span class="stock-level-pill" style="background:#F1F5F9; color:#64748B;" id="depStockPill_${idx}">Sin vínculo stock</span>`;
+
+      checklistRows += `
+        <tr id="depRow_${idx}" data-item-id="${it.id}" data-cant-orig="${cantOrig}" data-unidad="${it.unidad}">
+          <td style="padding:10px; text-align:center;">
+            <input type="checkbox" class="dep-chk-item" data-idx="${idx}" style="width:18px; height:18px; accent-color:#0F766E; cursor:pointer;" title="Tildar si hay existencia en depósito" />
+          </td>
+          <td style="padding:10px;">
+            <div style="font-weight:700; color:var(--celltrex-navy); font-size:0.84rem;">${it.descripcion}</div>
+            <span style="font-size:0.7rem; background:#E0F2FE; color:var(--celltrex-navy); padding:1px 6px; border-radius:6px; font-weight:700;">
+              ${it.rubro_confirmado || it.rubro_sugerido || 'General'}
+            </span>
+          </td>
+          <td style="padding:10px; font-weight:800; color:var(--celltrex-navy); white-space:nowrap;">
+            ${cantOrig} <span style="font-weight:500; color:var(--celltrex-text-muted);">${it.unidad}</span>
+          </td>
+          <td style="padding:10px; min-width:230px;">
+            <select class="filter-select dep-sel-stock" data-idx="${idx}" style="width:100%; padding:5px 8px; font-size:0.76rem; margin-bottom:4px;">
+              <option value="">-- Sin descontar de base (Manual) --</option>
+              ${stockOptionsBase}
+            </select>
+            <div>${stockBadgeHtml}</div>
+          </td>
+          <td style="padding:10px; text-align:center;">
+            <input type="number" class="dep-qty-input" id="depCantInput_${idx}" data-idx="${idx}" min="0" max="${cantOrig}" step="any" value="0" disabled />
+            <div style="font-size:0.68rem; color:var(--celltrex-text-muted); margin-top:2px;">de ${cantOrig} ${it.unidad}</div>
+          </td>
+          <td style="padding:10px; text-align:center; white-space:nowrap;">
+            <span id="depAComprar_${idx}" style="font-weight:800; font-size:0.9rem; color:#BE123C;">${cantOrig} ${it.unidad}</span>
+          </td>
+        </tr>
+      `;
+    });
+
+    container.innerHTML = `
+      <div style="background:linear-gradient(135deg, #0E4D5D 0%, #0F766E 100%); color:#FFFFFF; border-radius:12px; padding:16px 20px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h3 style="margin:0; font-size:1.02rem; font-weight:800;">🏭 Control de Stock y Depuración — Encargado de Depósito</h3>
+          <p style="margin:4px 0 0 0; font-size:0.81rem; opacity:0.92;">
+            Tilda los materiales que existan en depósito e indica la cantidad disponible que se entrega (ej: pedido 5 m, tengo 2 m → se solicitan 3 m a Compras). Al confirmar, esas cantidades se descontarán automáticamente de la Base de Stock Depósito.
+          </p>
+        </div>
+        <button type="button" id="btnAbrirStockDesdeRev" class="btn-celltrex-primary" style="background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.4); font-size:0.78rem; padding:7px 12px; white-space:nowrap;">
+          📦 Ver Base de Stock
+        </button>
+      </div>
+
+      <div style="border:1px solid var(--celltrex-border); border-radius:10px; overflow:hidden; margin-bottom:16px;">
+        <table class="compras-table" style="font-size:0.82rem;">
+          <thead>
+            <tr>
+              <th style="padding:10px; text-align:center; width:64px;">En Depósito</th>
+              <th style="padding:10px;">Material Solicitado</th>
+              <th style="padding:10px;">Cant. Pedida</th>
+              <th style="padding:10px;">Cruce con Base Stock Depósito</th>
+              <th style="padding:10px; text-align:center;">Cant. Cubierta por Depósito</th>
+              <th style="padding:10px; text-align:center;">Saldo a Comprar</th>
+            </tr>
+          </thead>
+          <tbody id="depChecklistBody">${checklistRows}</tbody>
+        </table>
+      </div>
+
+      <!-- Resumen en vivo + Observaciones + Botón de Envío Depurado a Compras -->
+      <div style="background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:12px; padding:16px 18px;">
+        <div id="depResumenLive" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; font-size:0.82rem; font-weight:700;">
+          <!-- Dinámico -->
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--celltrex-navy); margin-bottom:4px;">
+            Observaciones del Encargado de Depósito (opcional):
+          </label>
+          <textarea id="depObservacionesInput" class="filter-input" rows="2" style="width:100%;" placeholder="Ej: Se cubren 2m de cable desde depósito; comprar los 3m restantes. Los bulones se entregan completos..."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <span style="font-size:0.78rem; color:var(--celltrex-text-muted);">
+            * Al confirmar, los ítems vinculados se descontarán automáticamente del Stock Depósito y la solicitud depurada pasará a Compras.
+          </span>
+          <button type="button" id="btnConfirmarRevisionDeposito" class="btn-celltrex-accent" style="padding:11px 22px; font-size:0.9rem;">
+            🚀 Confirmar Descuento de Stock y Generar Solicitud a Compras
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Preseleccionar stock auto-matcheado en los dropdowns
+    originales.forEach((it, idx) => {
+      const matchedStock = encontrarMejorMatchStockLocal(it.descripcion);
+      const sel = container.querySelector(`.dep-sel-stock[data-idx="${idx}"]`);
+      if (sel && matchedStock) {
+        sel.value = matchedStock.id;
+      }
+    });
+
+    const recalcularFilaYResumen = (idx) => {
+      const row = document.getElementById(`depRow_${idx}`);
+      if (!row) return;
+      const cantOrig = parseFloat(row.dataset.cantOrig) || 0;
+      const unid = row.dataset.unidad || 'u';
+      const chk = row.querySelector('.dep-chk-item');
+      const inp = document.getElementById(`depCantInput_${idx}`);
+      const sel = row.querySelector('.dep-sel-stock');
+      const lblComprar = document.getElementById(`depAComprar_${idx}`);
+      const pill = document.getElementById(`depStockPill_${idx}`);
+
+      // Actualizar badge de stock si cambió el selector
+      if (sel && pill) {
+        const opt = sel.options[sel.selectedIndex];
+        if (sel.value && opt) {
+          const disp = parseFloat(opt.getAttribute('data-cant')) || 0;
+          const uStk = opt.getAttribute('data-unid') || unid;
+          pill.className = `stock-level-pill ${disp > 0 ? 'stock-level-ok' : 'stock-level-zero'}`;
+          pill.textContent = `📦 Stock: ${disp} ${uStk}`;
+        } else {
+          pill.className = 'stock-level-pill';
+          pill.style.cssText = 'background:#F1F5F9; color:#64748B;';
+          pill.textContent = 'Sin vínculo stock';
+        }
+      }
+
+      let cantDep = 0;
+      if (chk && chk.checked) {
+        inp.disabled = false;
+        cantDep = parseFloat(inp.value) || 0;
+        if (cantDep < 0) cantDep = 0;
+        if (cantDep > cantOrig) {
+          cantDep = cantOrig;
+          inp.value = cantOrig;
+        }
+      } else {
+        inp.disabled = true;
+        inp.value = 0;
+        cantDep = 0;
+      }
+
+      const saldo = Math.max(0, +(cantOrig - cantDep).toFixed(3));
+      row.classList.remove('dep-row-checked-full', 'dep-row-checked-partial');
+      if (chk && chk.checked && cantDep > 0) {
+        if (saldo === 0) {
+          row.classList.add('dep-row-checked-full');
+          lblComprar.style.color = '#15803D';
+          lblComprar.textContent = `0 ${unid} (Cubierto)`;
+        } else {
+          row.classList.add('dep-row-checked-partial');
+          lblComprar.style.color = '#B45309';
+          lblComprar.textContent = `${saldo} ${unid}`;
+        }
+      } else {
+        lblComprar.style.color = '#BE123C';
+        lblComprar.textContent = `${cantOrig} ${unid}`;
+      }
+
+      actualizarResumenDepLive();
+    };
+
+    const actualizarResumenDepLive = () => {
+      let totalOrig = originales.length;
+      let cubTotal = 0;
+      let cubParcial = 0;
+      let aComprar = 0;
+      let descuentosCount = 0;
+
+      for (let i = 0; i < totalOrig; i++) {
+        const row = document.getElementById(`depRow_${i}`);
+        if (!row) continue;
+        const cantOrig = parseFloat(row.dataset.cantOrig) || 0;
+        const chk = row.querySelector('.dep-chk-item');
+        const inp = document.getElementById(`depCantInput_${i}`);
+        const sel = row.querySelector('.dep-sel-stock');
+        const cantDep = (chk && chk.checked) ? Math.min(cantOrig, Math.max(0, parseFloat(inp.value) || 0)) : 0;
+        const saldo = Math.max(0, +(cantOrig - cantDep).toFixed(3));
+
+        if (cantDep > 0 && saldo === 0) cubTotal++;
+        else if (cantDep > 0 && saldo > 0) cubParcial++;
+        if (saldo > 0) aComprar++;
+        if (cantDep > 0 && sel && sel.value) descuentosCount++;
+      }
+
+      const resDiv = document.getElementById('depResumenLive');
+      if (resDiv) {
+        resDiv.innerHTML = `
+          <span style="background:#FFFFFF; border:1px solid #CBD5E1; padding:5px 12px; border-radius:8px; color:#0F172A;">📋 Total Pedidos: ${totalOrig}</span>
+          <span style="background:#DCFCE7; padding:5px 12px; border-radius:8px; color:#166534;">✅ Cubiertos 100%: ${cubTotal}</span>
+          <span style="background:#FEF3C7; padding:5px 12px; border-radius:8px; color:#92400E;">⚡ Parciales: ${cubParcial}</span>
+          <span style="background:#E0F2FE; padding:5px 12px; border-radius:8px; color:#0369A1;">🛒 Ítems Depurados a Compras: ${aComprar}</span>
+          <span style="background:#CCFBF1; padding:5px 12px; border-radius:8px; color:#0F766E;">📉 Descuentos en Base Stock: ${descuentosCount}</span>
+        `;
+      }
+
+      const btnConf = document.getElementById('btnConfirmarRevisionDeposito');
+      if (btnConf) {
+        if (aComprar === 0) {
+          btnConf.style.background = '#15803D';
+          btnConf.textContent = '✅ Confirmar Entrega 100% desde Depósito (Sin compra externa)';
+        } else {
+          btnConf.style.background = '';
+          btnConf.textContent = `🚀 Descontar Stock y Generar Solicitud a Compras (${aComprar} ítems)`;
+        }
+      }
+    };
+
+    // Eventos del checklist
+    container.querySelectorAll('.dep-chk-item').forEach(chk => {
+      chk.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        const row = document.getElementById(`depRow_${idx}`);
+        const cantOrig = parseFloat(row.dataset.cantOrig) || 0;
+        const inp = document.getElementById(`depCantInput_${idx}`);
+        const sel = row.querySelector('.dep-sel-stock');
+
+        if (e.target.checked) {
+          let suggested = cantOrig;
+          if (sel && sel.value) {
+            const disp = parseFloat(sel.options[sel.selectedIndex]?.getAttribute('data-cant')) || 0;
+            if (disp > 0) suggested = Math.min(cantOrig, disp);
+          }
+          inp.disabled = false;
+          inp.value = suggested;
+        }
+        recalcularFilaYResumen(idx);
+      });
+    });
+
+    container.querySelectorAll('.dep-qty-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        recalcularFilaYResumen(idx);
+      });
+    });
+
+    container.querySelectorAll('.dep-sel-stock').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        recalcularFilaYResumen(idx);
+      });
+    });
+
+    container.querySelector('#btnAbrirStockDesdeRev')?.addEventListener('click', () => {
+      abrirModalStockDeposito();
+    });
+
+    container.querySelector('#btnConfirmarRevisionDeposito')?.addEventListener('click', () => {
+      confirmarRevisionDeposito(sol.id, originales.length);
+    });
+
+    actualizarResumenDepLive();
+  }
+
+  async function confirmarRevisionDeposito(solicitudId, totalRows) {
+    const itemsRevision = [];
+    for (let i = 0; i < totalRows; i++) {
+      const row = document.getElementById(`depRow_${i}`);
+      if (!row) continue;
+      const chk = row.querySelector('.dep-chk-item');
+      const inp = document.getElementById(`depCantInput_${i}`);
+      const sel = row.querySelector('.dep-sel-stock');
+      const cantOrig = parseFloat(row.dataset.cantOrig) || 0;
+      const cantDep = (chk && chk.checked) ? Math.min(cantOrig, Math.max(0, parseFloat(inp.value) || 0)) : 0;
+
+      // Advertir si excede stock disponible en base vinculada
+      if (cantDep > 0 && sel && sel.value) {
+        const disp = parseFloat(sel.options[sel.selectedIndex]?.getAttribute('data-cant')) || 0;
+        if (cantDep > disp) {
+          const ok = confirm(`⚠️ Atención: Para el ítem #${i + 1} indicaste cubrir ${cantDep} desde depósito, pero el stock registrado es ${disp}.\n¿Deseas continuar igualmente? (El stock quedará en 0)`);
+          if (!ok) return;
+        }
+      }
+
+      itemsRevision.push({
+        item_id: row.dataset.itemId,
+        en_deposito: Boolean(chk && chk.checked && cantDep > 0),
+        stock_item_id: sel ? sel.value : '',
+        cantidad_deposito: cantDep
+      });
+    }
+
+    const observaciones = document.getElementById('depObservacionesInput')?.value || '';
+    const btn = document.getElementById('btnConfirmarRevisionDeposito');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Procesando depuración y stock...';
+    }
+
+    try {
+      const res = await fetch(`/api/compras/solicitudes/${solicitudId}/revision-deposito`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items_revision: itemsRevision,
+          observaciones_deposito: observaciones,
+          user: state.currentUser
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        await loadStock();
+        await loadSolicitudes();
+        await loadNotificaciones();
+        await abrirDetalleSolicitud(solicitudId);
+
+        const solAct = json.data;
+        if (solAct.estado === 'cubierto_deposito') {
+          alert('✅ ¡Excelente! Todos los materiales fueron cubiertos desde Stock Depósito y descontados de la base.\nSe notificó al solicitante.');
+        } else {
+          alert(`✅ Revisión de Depósito completada.\n\n📉 Se descontó el stock correspondiente.\n🛒 La solicitud depurada (${solAct.items.length} ítems a comprar) fue enviada al Encargado de Compras.`);
+        }
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo completar la revisión'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión al confirmar revisión de depósito');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function ingresarSolicitudAStockUI(solicitudId) {
+    if (!confirm('¿Cruzar e ingresar los materiales de esta compra para "Stock Depósito" a la base de inventario actual?')) return;
+    try {
+      const res = await fetch(`/api/compras/solicitudes/${solicitudId}/ingresar-stock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user: state.currentUser })
+      });
+      const json = await res.json();
+      if (json.success) {
+        const resData = json.data;
+        await loadStock();
+        await loadSolicitudes();
+        await loadNotificaciones();
+        if (state.solicitudActiva && state.solicitudActiva.id === solicitudId) {
+          await abrirDetalleSolicitud(solicitudId);
+        }
+        renderStockCruceCompras();
+        if (resData.ya_ingresado) {
+          alert('ℹ️ Esta solicitud ya había sido ingresada previamente al Stock Depósito.');
+        } else {
+          const r = resData.resumen || {};
+          alert(`✅ ¡Cruce completado!\n\n📦 Materiales sumados al stock existente: ${r.sumados || 0}\n🆕 Materiales nuevos agregados a la base: ${r.creados || 0}`);
+        }
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo ingresar al stock'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión al ingresar al stock');
+    }
+  }
+
+  // ====================================================================
+  // MÓDULO DE GESTIÓN DE STOCK DEPÓSITO (MODAL COMPLETO)
+  // ====================================================================
+  async function loadStock() {
+    try {
+      const res = await fetch('/api/compras/stock');
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        state.stock = json.data;
+        const cntEl = document.getElementById('countStockToolbar');
+        if (cntEl) cntEl.textContent = state.stock.length;
+        const tabCnt = document.getElementById('stockTabCountInv');
+        if (tabCnt) tabCnt.textContent = state.stock.length;
+        renderStockTable();
+      }
+    } catch (err) {
+      console.error('Error al cargar stock:', err);
+    }
+  }
+
+  async function loadStockMovimientos() {
+    try {
+      const res = await fetch('/api/compras/stock/movimientos?limit=150');
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        state.stockMovimientos = json.data;
+        renderStockMovimientos();
+      }
+    } catch (err) {
+      console.error('Error cargando movimientos de stock:', err);
+    }
+  }
+
+  async function abrirModalStockDeposito() {
+    await loadStock();
+    await loadStockMovimientos();
+    renderStockCruceCompras();
+    document.getElementById('modalStockDeposito')?.classList.add('active');
+  }
+
+  function renderStockTable() {
+    const tbody = document.getElementById('stockTableBody');
+    if (!tbody) return;
+
+    const search = normalizarTextoLocal(document.getElementById('stockSearchInput')?.value || '');
+    const rubro = document.getElementById('stockFilterRubro')?.value || '';
+    const soloBajo = document.getElementById('stockFilterBajo')?.checked || false;
+
+    let filtered = state.stock.slice();
+    if (rubro) {
+      filtered = filtered.filter(s => (s.rubro || '').toLowerCase() === rubro.toLowerCase());
+    }
+    if (soloBajo) {
+      filtered = filtered.filter(s => (Number(s.cantidad) || 0) <= (Number(s.stock_minimo) || 0));
+    }
+    if (search) {
+      filtered = filtered.filter(s =>
+        normalizarTextoLocal(s.descripcion).includes(search) ||
+        normalizarTextoLocal(s.codigo || '').includes(search) ||
+        normalizarTextoLocal(s.ubicacion || '').includes(search)
+      );
+    }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:26px; color:var(--celltrex-text-muted);">No se encontraron materiales en Stock Depósito.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    filtered.forEach(s => {
+      const qty = Number(s.cantidad) || 0;
+      const min = Number(s.stock_minimo) || 0;
+      const lvlClass = qty <= 0 ? 'stock-level-zero' : (qty <= min ? 'stock-level-low' : 'stock-level-ok');
+      const lvlIcon = qty <= 0 ? '🔴' : (qty <= min ? '⚠️' : '🟢');
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="padding:8px 12px;"><span class="badge-codigo" style="font-size:0.74rem;">${s.codigo || '-'}</span></td>
+        <td style="padding:8px 12px; font-weight:700; color:var(--celltrex-navy);">${s.descripcion}</td>
+        <td style="padding:8px 12px; font-size:0.76rem;">${s.rubro || '-'}</td>
+        <td style="padding:8px 12px; font-size:0.76rem; color:var(--celltrex-text-muted);">${s.ubicacion || '-'}</td>
+        <td style="padding:8px 12px; white-space:nowrap;">
+          <span class="stock-level-pill ${lvlClass}">${lvlIcon} ${qty} ${s.unidad}</span>
+          ${min > 0 ? `<div style="font-size:0.68rem; color:var(--celltrex-text-muted); margin-top:2px;">Mín: ${min} ${s.unidad}</div>` : ''}
+        </td>
+        <td style="padding:8px 12px; text-align:right; white-space:nowrap;">
+          <button type="button" class="btn-stk-plus" data-id="${s.id}" style="background:#ECFDF5; color:#065F46; border:1px solid #6EE7B7; border-radius:6px; padding:3px 8px; font-weight:800; cursor:pointer; font-size:0.75rem;" title="Sumar ingreso rápido">+ Ingreso</button>
+          <button type="button" class="btn-stk-minus" data-id="${s.id}" style="background:#FEF2F2; color:#991B1B; border:1px solid #FCA5A5; border-radius:6px; padding:3px 8px; font-weight:800; cursor:pointer; font-size:0.75rem; margin-left:3px;" title="Descontar egreso rápido">- Egreso</button>
+          <button type="button" class="btn-stk-edit" data-id="${s.id}" style="background:#FFFFFF; color:var(--celltrex-navy); border:1px solid #CBD5E1; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer; font-size:0.75rem; margin-left:3px;" title="Editar material">✏️</button>
+          <button type="button" class="btn-stk-del" data-id="${s.id}" style="background:#FFFFFF; color:#DC2626; border:1px solid #FECACA; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer; font-size:0.75rem; margin-left:3px;" title="Eliminar material">🗑️</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('.btn-stk-plus').forEach(b => {
+      b.addEventListener('click', () => ajustarStockRapido(b.dataset.id, +1));
+    });
+    tbody.querySelectorAll('.btn-stk-minus').forEach(b => {
+      b.addEventListener('click', () => ajustarStockRapido(b.dataset.id, -1));
+    });
+    tbody.querySelectorAll('.btn-stk-edit').forEach(b => {
+      b.addEventListener('click', () => editarStockItemUI(b.dataset.id));
+    });
+    tbody.querySelectorAll('.btn-stk-del').forEach(b => {
+      b.addEventListener('click', () => eliminarStockItemUI(b.dataset.id));
+    });
+  }
+
+  async function guardarStockManual() {
+    const desc = document.getElementById('stockInpDesc')?.value.trim();
+    const rubro = document.getElementById('stockInpRubro')?.value || '';
+    const cant = parseFloat(document.getElementById('stockInpCant')?.value);
+    const unid = document.getElementById('stockInpUnid')?.value.trim() || 'u';
+    const min = parseFloat(document.getElementById('stockInpMin')?.value) || 0;
+    const ubic = document.getElementById('stockInpUbic')?.value.trim() || '';
+
+    if (!desc) {
+      alert('Ingresa la descripción del material.');
+      return;
+    }
+    if (isNaN(cant) || cant < 0) {
+      alert('Ingresa una cantidad válida (>= 0).');
+      return;
+    }
+
+    try {
+      const isEdit = Boolean(state.stockEditId);
+      const url = isEdit ? `/api/compras/stock/${state.stockEditId}` : '/api/compras/stock';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          descripcion: desc,
+          rubro,
+          cantidad: cant,
+          unidad: unid,
+          stock_minimo: min,
+          ubicacion: ubic,
+          user: state.currentUser
+        })
+      });
+      const json = await res.json();
+      if (json.success) {
+        limpiarFormStock();
+        await loadStock();
+        await loadStockMovimientos();
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo guardar'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión al guardar stock');
+    }
+  }
+
+  function editarStockItemUI(id) {
+    const item = state.stock.find(s => s.id === id);
+    if (!item) return;
+    state.stockEditId = item.id;
+    document.getElementById('stockInpDesc').value = item.descripcion || '';
+    document.getElementById('stockInpRubro').value = item.rubro || '';
+    document.getElementById('stockInpCant').value = item.cantidad ?? 0;
+    document.getElementById('stockInpUnid').value = item.unidad || 'u';
+    document.getElementById('stockInpMin').value = item.stock_minimo ?? 0;
+    document.getElementById('stockInpUbic').value = item.ubicacion || '';
+    document.getElementById('stockFormTitle').textContent = `✏️ Editando Material: ${item.codigo}`;
+    document.getElementById('btnCancelEditStock').style.display = 'inline-block';
+    document.getElementById('stockInpDesc').focus();
+  }
+
+  function limpiarFormStock() {
+    state.stockEditId = null;
+    document.getElementById('stockInpDesc').value = '';
+    document.getElementById('stockInpRubro').value = '';
+    document.getElementById('stockInpCant').value = '';
+    document.getElementById('stockInpUnid').value = 'u';
+    document.getElementById('stockInpMin').value = '';
+    document.getElementById('stockInpUbic').value = '';
+    document.getElementById('stockFormTitle').textContent = '➕ Cargar / Sumar Material Manualmente al Stock';
+    document.getElementById('btnCancelEditStock').style.display = 'none';
+  }
+
+  async function ajustarStockRapido(id, signo) {
+    const item = state.stock.find(s => s.id === id);
+    if (!item) return;
+    const accion = signo > 0 ? 'INGRESAR (+)' : 'DESCONTAR (-)';
+    const valStr = prompt(`${accion} cantidad para "${item.descripcion}" (Stock actual: ${item.cantidad} ${item.unidad}):`, '1');
+    if (valStr === null) return;
+    const qty = parseFloat(valStr);
+    if (isNaN(qty) || qty <= 0) {
+      alert('Ingresa un número válido mayor a 0.');
+      return;
+    }
+    const motivo = prompt('Motivo / Referencia (opcional):', signo > 0 ? 'Ingreso manual a depósito' : 'Retiro manual de depósito') || '';
+
+    try {
+      const res = await fetch(`/api/compras/stock/${id}/ajustar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta: signo * qty, motivo, user: state.currentUser })
+      });
+      const json = await res.json();
+      if (json.success) {
+        await loadStock();
+        await loadStockMovimientos();
+      } else {
+        alert('Error: ' + (json.error || 'No se pudo ajustar'));
+      }
+    } catch (err) {
+      alert('Error de conexión al ajustar stock');
+    }
+  }
+
+  async function eliminarStockItemUI(id) {
+    const item = state.stock.find(s => s.id === id);
+    if (!item) return;
+    if (!confirm(`¿Eliminar "${item.descripcion}" (${item.codigo}) de la base de Stock Depósito?`)) return;
+    try {
+      const res = await fetch(`/api/compras/stock/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        await loadStock();
+      }
+    } catch (err) {
+      alert('Error de conexión al eliminar material');
+    }
+  }
+
+  async function importarStockDesdeExcel(file) {
+    if (typeof XLSX === 'undefined') {
+      alert('SheetJS cargando...');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        if (!rows || rows.length < 2) {
+          alert('El Excel debe contener encabezados y al menos una fila de materiales.');
+          return;
+        }
+        const headers = rows[0].map(c => String(c || '').toLowerCase());
+        let descCol = headers.findIndex(c => c.includes('material') || c.includes('desc') || c.includes('item'));
+        let cantCol = headers.findIndex(c => c.includes('cant') || c.includes('stock'));
+        let unidCol = headers.findIndex(c => c.includes('unid') || c.includes('un'));
+        let ubicCol = headers.findIndex(c => c.includes('ubic') || c.includes('estant'));
+        if (descCol === -1) descCol = 0;
+        if (cantCol === -1) cantCol = 1;
+        if (unidCol === -1) unidCol = 2;
+
+        const items = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r[descCol]) continue;
+          items.push({
+            descripcion: String(r[descCol]).trim(),
+            cantidad: parseFloat(r[cantCol]) || 0,
+            unidad: String(r[unidCol] || 'u').trim(),
+            ubicacion: ubicCol !== -1 ? String(r[ubicCol] || '').trim() : 'Depósito Central'
+          });
+        }
+        if (items.length === 0) {
+          alert('No se detectaron ítems válidos para importar.');
+          return;
+        }
+        const res = await fetch('/api/compras/stock/importar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, user: state.currentUser })
+        });
+        const json = await res.json();
+        if (json.success) {
+          await loadStock();
+          await loadStockMovimientos();
+          alert(`✅ Importación completada: ${json.data.creados} materiales creados, ${json.data.actualizados} actualizados.`);
+        }
+      } catch (err) {
+        alert('Error al importar Excel: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderStockCruceCompras() {
+    const container = document.getElementById('stockCruceListContainer');
+    const countEl = document.getElementById('stockTabCountCruce');
+    if (!container) return;
+
+    const comprasStock = (state.solicitudes || []).filter(s =>
+      s.sitio_id === 'sitio_stock_deposito' || (s.sitio_name || '').toLowerCase().includes('stock dep')
+    );
+
+    if (countEl) countEl.textContent = comprasStock.length;
+
+    if (comprasStock.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:32px; background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; color:var(--celltrex-text-muted);">
+          <div style="font-size:1.8rem; margin-bottom:6px;">📦</div>
+          <div style="font-weight:700;">Todavía no hay compras registradas para el sitio "Stock Depósito"</div>
+          <div style="font-size:0.8rem; margin-top:4px;">Crea una Nueva Solicitud seleccionando el sitio <b>"Stock Depósito"</b> para reponer inventario y cruzar los datos automáticamente.</div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = '';
+    comprasStock.forEach(sol => {
+      const badgeCls = getBadgeClassForEstado(sol.estado);
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#FFFFFF; border:1px solid var(--celltrex-border); border-radius:10px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;';
+      card.innerHTML = `
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge-codigo">${sol.codigo}</span>
+            <span class="badge-status ${badgeCls}">${sol.estado_label || sol.estado}</span>
+            ${sol.ingresado_a_stock
+              ? '<span style="background:#DCFCE7; color:#166534; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:10px;">✅ Ingresado al Stock</span>'
+              : '<span style="background:#FEF3C7; color:#92400E; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:10px;">⏳ Pendiente de Ingreso</span>'}
+          </div>
+          <div style="font-size:0.8rem; color:var(--celltrex-text-muted); margin-top:5px;">
+            <b>${(sol.items || []).length} materiales</b> • Solicitado por ${sol.created_by?.name || '-'} el ${new Date(sol.created_at).toLocaleDateString('es-AR')}
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          ${!sol.ingresado_a_stock
+            ? `<button type="button" class="btn-celltrex-accent btn-cruce-ingresar" data-id="${sol.id}" style="background:#0F766E; padding:7px 14px; font-size:0.8rem;">📥 Cruzar e Ingresar al Stock</button>`
+            : ''}
+          <button type="button" class="btn-celltrex-primary btn-cruce-ver" data-id="${sol.id}" style="padding:7px 12px; font-size:0.8rem;">Ver Solicitud ➜</button>
+        </div>
+      `;
+      card.querySelector('.btn-cruce-ingresar')?.addEventListener('click', () => ingresarSolicitudAStockUI(sol.id));
+      card.querySelector('.btn-cruce-ver')?.addEventListener('click', () => {
+        document.getElementById('modalStockDeposito')?.classList.remove('active');
+        abrirDetalleSolicitud(sol.id);
+      });
+      container.appendChild(card);
+    });
+  }
+
+  function renderStockMovimientos() {
+    const tbody = document.getElementById('stockMovimientosBody');
+    if (!tbody) return;
+    if (!state.stockMovimientos || state.stockMovimientos.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--celltrex-text-muted);">Aún no hay movimientos registrados.</td></tr>';
+      return;
+    }
+
+    const tipoLabels = {
+      INGRESO_MANUAL: { text: 'Ingreso Manual', color: '#166534', bg: '#DCFCE7' },
+      INGRESO_COMPRA: { text: 'Cruce Compra Stock', color: '#0F766E', bg: '#CCFBF1' },
+      AJUSTE_MANUAL: { text: 'Ajuste Manual', color: '#92400E', bg: '#FEF3C7' },
+      EGRESO_SOLICITUD: { text: 'Descuento Pedido', color: '#991B1B', bg: '#FEE2E2' }
+    };
+
+    tbody.innerHTML = '';
+    state.stockMovimientos.forEach(m => {
+      const tInfo = tipoLabels[m.tipo] || { text: m.tipo, color: '#475569', bg: '#F1F5F9' };
+      const deltaStr = m.delta >= 0 ? `+${m.delta}` : `${m.delta}`;
+      const deltaColor = m.delta >= 0 ? '#15803D' : '#DC2626';
+      tbody.innerHTML += `
+        <tr>
+          <td style="padding:7px 12px; font-size:0.74rem; color:var(--celltrex-text-muted); white-space:nowrap;">${new Date(m.fecha).toLocaleString('es-AR')}</td>
+          <td style="padding:7px 12px;"><span style="background:${tInfo.bg}; color:${tInfo.color}; font-weight:800; font-size:0.7rem; padding:2px 8px; border-radius:8px;">${tInfo.text}</span></td>
+          <td style="padding:7px 12px; font-weight:600; color:var(--celltrex-navy);">${m.descripcion}</td>
+          <td style="padding:7px 12px; font-weight:800; color:${deltaColor};">${deltaStr} ${m.unidad}</td>
+          <td style="padding:7px 12px; font-weight:700;">${m.stock_nuevo} ${m.unidad}</td>
+          <td style="padding:7px 12px; font-size:0.74rem; color:var(--celltrex-text-muted);">${m.motivo || '-'} ${m.referencia ? `<b>(${m.referencia})</b>` : ''}</td>
+          <td style="padding:7px 12px; font-size:0.74rem;">${m.usuario_nombre || '-'}</td>
+        </tr>
+      `;
+    });
   }
 
   // Tab 2: Renderizar Separador IA por Rubro
@@ -1732,8 +3101,12 @@
 
       const json = await res.json();
       if (json.success) {
-        alert(`✅ Estado actualizado a: ${json.data.estado_label}`);
+        const extraStockMsg = (nuevoEstado === 'retirado' && json.data?.ingresado_a_stock)
+          ? '\n\n📦 ¡Cruce automático completado! Los materiales fueron ingresados a la Base de Stock Depósito.'
+          : '';
+        alert(`✅ Estado actualizado a: ${json.data.estado_label}${extraStockMsg}`);
         if (fileInputElement) fileInputElement.value = '';
+        await loadStock();
         await loadSolicitudes();
         await loadNotificaciones();
         await abrirDetalleSolicitud(state.solicitudActiva.id);
@@ -1807,8 +3180,10 @@
         const val = e.target.value;
         if (val === 'compras') {
           state.currentUser = { id: 'u_compras', name: 'Encargado de Compras', role: 'compras', email: 'compras@celltrex.com', proceso: 'TODOS' };
+        } else if (val === 'deposito') {
+          state.currentUser = { id: 'u_deposito_default', name: 'Encargado de Depósito', role: 'deposito', email: 'deposito@celltrex.com', proceso: 'TODOS' };
         } else if (val === 'solicitante_claro' || val === 'solicitante') {
-          state.currentUser = { id: 'u_solicita_claro', name: 'Juan Solicitante (CLARO)', role: 'solicitante', email: 'solicitante.claro@celltrex.com', proceso: 'CLARO' };
+          state.currentUser = { id: 'u_solicita_claro', name: 'Juan Solicitante (CLARO)', role: 'solicitante', email: 'solicitante@celltrex.com', proceso: 'CLARO' };
         } else if (val === 'solicitante_teco') {
           state.currentUser = { id: 'u_solicita_teco', name: 'Carlos Solicitante (TECO)', role: 'solicitante', email: 'solicitante.teco@celltrex.com', proceso: 'TECO' };
         } else {
@@ -1818,6 +3193,40 @@
         loadNotificaciones();
       });
     }
+
+    // Botón Abrir Base de Stock Depósito
+    document.getElementById('btnAbrirStockDeposito')?.addEventListener('click', () => {
+      abrirModalStockDeposito();
+    });
+
+    // Sub-pestañas dentro del modal Stock Depósito
+    document.querySelectorAll('.stock-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const target = btn.getAttribute('data-stock-tab');
+        document.querySelectorAll('.stock-subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.stock-subtab-pane').forEach(p => {
+          p.style.display = p.id === target ? 'block' : 'none';
+        });
+        if (target === 'stockTabCruceCompras') renderStockCruceCompras();
+        if (target === 'stockTabMovimientos') await loadStockMovimientos();
+      });
+    });
+
+    // Controles del modal Stock Depósito
+    document.getElementById('btnGuardarStockManual')?.addEventListener('click', guardarStockManual);
+    document.getElementById('btnCancelEditStock')?.addEventListener('click', limpiarFormStock);
+    document.getElementById('stockSearchInput')?.addEventListener('input', renderStockTable);
+    document.getElementById('stockFilterRubro')?.addEventListener('change', renderStockTable);
+    document.getElementById('stockFilterBajo')?.addEventListener('change', renderStockTable);
+    document.getElementById('btnImportStockExcel')?.addEventListener('click', () => {
+      document.getElementById('inputImportStockExcel')?.click();
+    });
+    document.getElementById('inputImportStockExcel')?.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importarStockDesdeExcel(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
 
     // Botón Gestión de Usuarios y Roles desde Compras
     document.getElementById('btnOpenUserAdminFromCompras')?.addEventListener('click', () => {
@@ -1905,7 +3314,41 @@
       } else if (radioClaro) {
         radioClaro.checked = true;
       }
+      // Si es encargado de depósito, preseleccionar sitio "Stock Depósito" por comodidad
+      const selSitio = document.getElementById('modalSelectSitio');
+      const avisoStk = document.getElementById('boxAvisoStockDeposito');
+      if (selSitio && state.currentUser?.role === 'deposito') {
+        selSitio.value = 'sitio_stock_deposito';
+        if (avisoStk) avisoStk.style.display = 'block';
+      } else if (avisoStk && selSitio) {
+        avisoStk.style.display = selSitio.value === 'sitio_stock_deposito' ? 'block' : 'none';
+      }
       document.getElementById('modalNuevaSolicitud').classList.add('active');
+    });
+
+    // Aviso contextual al elegir sitio "Stock Depósito"
+    document.getElementById('modalSelectSitio')?.addEventListener('change', (e) => {
+      const avisoStk = document.getElementById('boxAvisoStockDeposito');
+      if (!avisoStk) return;
+      const optText = (e.target.options[e.target.selectedIndex]?.text || '').toLowerCase();
+      const esStock = e.target.value === 'sitio_stock_deposito' || optText.includes('stock dep');
+      avisoStk.style.display = esStock ? 'block' : 'none';
+    });
+
+    // Botón agregar ítem manual en Nueva Solicitud
+    document.getElementById('btnAgregarItemManualSol')?.addEventListener('click', () => {
+      state.itemsNuevaSolicitud.push({
+        id: `item_${Date.now().toString(36)}_${state.itemsNuevaSolicitud.length + 1}`,
+        descripcion: '',
+        cantidad: 1,
+        unidad: 'u',
+        rubro_sugerido: 'Varios / General'
+      });
+      const sourceLbl = document.getElementById('previewSourceLabel');
+      if (sourceLbl && !sourceLbl.textContent.includes('Excel') && !sourceLbl.textContent.includes('PDF')) {
+        sourceLbl.textContent = '✏️ Carga manual / combinada';
+      }
+      renderPreviewItems();
     });
 
     document.getElementById('btnGestionarSitios')?.addEventListener('click', () => {
@@ -1927,7 +3370,7 @@
       }
     });
 
-    // Subida Excel
+    // Subida Excel / PDF
     setupExcelDropzone();
 
     // Botón + Nuevo Sitio en modal de nueva solicitud

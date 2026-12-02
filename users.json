@@ -13,6 +13,19 @@
     "created_at": "2026-11-29T23:55:53.210Z"
   },
   {
+    "id": "u_deposito_default",
+    "name": "Encargado de Depósito",
+    "email": "deposito@celltrex.com",
+    "password": "deposito2026",
+    "role": "deposito",
+    "proceso": "TODOS",
+    "allowed_boards": [
+      "*"
+    ],
+    "is_active": true,
+    "created_at": "2026-12-02T15:00:00.000Z"
+  },
+  {
     "id": "u_solicita_claro_default",
     "name": "Juan Solicitante (Claro)",
     "email": "solicitante@celltrex.com",

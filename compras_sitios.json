@@ -1,5 +1,11 @@
 [
   {
+    "id": "sitio_stock_deposito",
+    "name": "Stock Depósito",
+    "color": "#0D9488",
+    "es_stock_deposito": true
+  },
+  {
     "id": "sitio_pilar",
     "name": "Obra Pilar - Depósito Norte",
     "color": "#00A8B5"

@@ -703,6 +703,17 @@ function getFallbackUsers() {
       created_at: new Date().toISOString()
     },
     {
+      id: 'u_deposito_default',
+      name: 'Encargado de Depósito',
+      email: 'deposito@celltrex.com',
+      password: 'deposito2026',
+      role: 'deposito',
+      proceso: 'TODOS',
+      allowed_boards: ['*'],
+      is_active: true,
+      created_at: new Date().toISOString()
+    },
+    {
       id: 'u_solicita_claro_default',
       name: 'Juan Solicitante (Claro)',
       email: 'solicitante@celltrex.com',

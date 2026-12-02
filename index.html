@@ -10,6 +10,12 @@
   <!-- Módulo de Compras Celltrex S.A. -->
   <link rel="stylesheet" href="compras_styles.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
   <style>
     :root {
       --primary: #0E4D5D;
@@ -3493,6 +3499,7 @@ CREATE TABLE card_attachments (
                 </label>
                 <select id="userFormRole" class="input-text" style="width:100%;" onchange="handleUserRoleChange()">
                   <option value="solicitante">👷 Solicitante de Materiales</option>
+                  <option value="deposito">🏭 Encargado de Depósito</option>
                   <option value="compras">🛒 Encargado de Compras</option>
                   <option value="operator">⚡ Operador de Tableros</option>
                   <option value="admin">👑 Administrador</option>
@@ -10167,6 +10174,7 @@ CREATE TABLE card_attachments (
       const roleLabels = {
         admin: { label: 'Administrador', class: 'admin', icon: '👑' },
         compras: { label: 'Encargado Compras', class: 'admin', icon: '🛒' },
+        deposito: { label: 'Encargado Depósito', class: 'operator', icon: '🏭' },
         solicitante: { label: 'Solicitante (Obras)', class: 'operator', icon: '👷' },
         operator: { label: 'Operador Tableros', class: 'operator', icon: '⚡' },
         viewer: { label: 'Solo Lectura', class: 'viewer', icon: '👁️' }

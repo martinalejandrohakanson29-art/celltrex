@@ -266,4 +266,111 @@ router.post('/notificaciones/marcar-leidas', (req, res) => {
   }
 });
 
+// 13. Revisión y Depuración del Encargado de Depósito (tildado de stock y envío depurado a Compras)
+router.post('/solicitudes/:id/revision-deposito', (req, res) => {
+  try {
+    const { items_revision, observaciones_deposito, user } = req.body;
+    const sol = comprasService.procesarRevisionDeposito(req.params.id, {
+      items_revision: Array.isArray(items_revision) ? items_revision : [],
+      observaciones_deposito: observaciones_deposito || '',
+      user
+    });
+    res.json({ success: true, data: sol });
+  } catch (err) {
+    console.error('Error en revision-deposito:', err);
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 14. Cruce de Datos: Ingresar materiales de compra para "Stock Depósito" al inventario
+router.post('/solicitudes/:id/ingresar-stock', (req, res) => {
+  try {
+    const { user } = req.body || {};
+    const result = comprasService.ingresarSolicitudAStock(req.params.id, user);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    console.error('Error en ingresar-stock:', err);
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 15. Stock Depósito: Listar inventario
+router.get('/stock', (req, res) => {
+  try {
+    const { search, rubro, bajo_stock } = req.query;
+    const stock = comprasService.getStock({ search, rubro, bajo_stock });
+    res.json({ success: true, data: stock });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 16. Stock Depósito: Historial de movimientos
+router.get('/stock/movimientos', (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit, 10) || 100;
+    const movs = comprasService.getStockMovimientos(limit);
+    res.json({ success: true, data: movs });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 17. Stock Depósito: Alta manual de material
+router.post('/stock', (req, res) => {
+  try {
+    const { descripcion, rubro, unidad, cantidad, stock_minimo, ubicacion, user } = req.body;
+    const item = comprasService.addStockItem({ descripcion, rubro, unidad, cantidad, stock_minimo, ubicacion, user });
+    res.json({ success: true, data: item });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 18. Stock Depósito: Importación masiva desde Excel
+router.post('/stock/importar', (req, res) => {
+  try {
+    const { items, user } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, error: 'Lista de materiales vacía' });
+    }
+    const result = comprasService.importStockBulk(items, user);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 19. Stock Depósito: Editar material
+router.put('/stock/:id', (req, res) => {
+  try {
+    const { user, ...updates } = req.body;
+    const item = comprasService.updateStockItem(req.params.id, updates, user);
+    res.json({ success: true, data: item });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 20. Stock Depósito: Ajuste rápido (+/-) de cantidad
+router.post('/stock/:id/ajustar', (req, res) => {
+  try {
+    const { delta, motivo, referencia, user } = req.body;
+    const result = comprasService.adjustStockQuantity(req.params.id, delta, motivo, referencia, 'AJUSTE_MANUAL', user);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 21. Stock Depósito: Eliminar material
+router.delete('/stock/:id', (req, res) => {
+  try {
+    comprasService.deleteStockItem(req.params.id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
 module.exports = router;
