@@ -1394,43 +1394,105 @@
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        // defval: '' evita arrays dispersos (sparse arrays) con huecos undefined
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
 
         if (!rows || rows.length === 0) {
           alert('El archivo Excel parece estar vacío');
           return;
         }
 
-        // Detectar columnas clave
-        const items = [];
-        let headerRowIdx = 0;
+        const normCell = (val) => String(val ?? '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        // Buscar fila de encabezados
-        for (let i = 0; i < Math.min(5, rows.length); i++) {
-          const r = rows[i].map(c => String(c || '').toLowerCase());
-          if (r.some(c => c.includes('material') || c.includes('descripcion') || c.includes('detalle') || c.includes('item') || c.includes('insumo'))) {
+        const toSafeRow = (row) => Array.from(row || [], c => String(c ?? '').trim());
+
+        // Detectar fila de encabezados (buscar hasta las primeras 20 filas)
+        const items = [];
+        let headerRowIdx = -1;
+
+        for (let i = 0; i < Math.min(20, rows.length); i++) {
+          const rNorm = toSafeRow(rows[i]).map(normCell);
+          if (rNorm.some(c =>
+            c && (
+              c.includes('material') ||
+              c.includes('descripcion') ||
+              c.includes('detalle') ||
+              c.includes('articulo') ||
+              c.includes('producto') ||
+              c.includes('insumo') ||
+              c === 'item' ||
+              c === 'concepto'
+            )
+          )) {
             headerRowIdx = i;
             break;
           }
         }
 
-        const headers = rows[headerRowIdx].map(c => String(c || '').trim().toLowerCase());
-        let descCol = headers.findIndex(c => c.includes('material') || c.includes('descripcion') || c.includes('detalle') || c.includes('insumo'));
-        let cantCol = headers.findIndex(c => c.includes('cant') || c.includes('cantidad'));
-        let unidCol = headers.findIndex(c => c.includes('unidad') || c.includes('un') || c.includes('medida'));
+        let descCol = -1;
+        let cantCol = -1;
+        let unidCol = -1;
+        let startRowIdx = 0;
+
+        if (headerRowIdx !== -1) {
+          const headers = toSafeRow(rows[headerRowIdx]).map(normCell);
+          descCol = headers.findIndex(c =>
+            c && (
+              c.includes('descripcion') ||
+              c.includes('material') ||
+              c.includes('detalle') ||
+              c.includes('articulo') ||
+              c.includes('producto') ||
+              c.includes('insumo') ||
+              c === 'concepto'
+            )
+          );
+          if (descCol === -1) {
+            descCol = headers.findIndex(c => c && (c.includes('item') || c.includes('nombre')));
+          }
+          cantCol = headers.findIndex(c => c && (c.includes('cant') || c === 'qty' || c === 'q'));
+          unidCol = headers.findIndex(c => c && (c.includes('unidad') || c === 'un' || c === 'u' || c === 'um' || c === 'u.m.' || c.includes('medida')));
+          startRowIdx = headerRowIdx + 1;
+        } else {
+          // Sin encabezado explícito: buscar primera fila con contenido real
+          for (let i = 0; i < rows.length; i++) {
+            const safe = toSafeRow(rows[i]);
+            if (safe.some(c => c.length > 0)) {
+              startRowIdx = i;
+              // Detectar primera columna con texto descriptivo y primera con número
+              descCol = safe.findIndex(c => /[a-zA-ZáéíóúñÁÉÍÓÚÑ]{2,}/.test(c));
+              cantCol = safe.findIndex((c, idx) => idx !== descCol && /^\d+(?:[.,]\d+)?$/.test(c));
+              break;
+            }
+          }
+        }
 
         if (descCol === -1) descCol = 0;
         if (cantCol === -1) cantCol = descCol === 0 ? 1 : 0;
-        if (unidCol === -1) unidCol = 2;
 
-        for (let i = headerRowIdx + 1; i < rows.length; i++) {
-          const row = rows[i];
-          if (!row || row.length === 0) continue;
-          const desc = String(row[descCol] || '').trim();
+        const parseNum = (v) => {
+          if (typeof v === 'number' && !isNaN(v)) return v;
+          const cleaned = String(v ?? '').trim().replace(',', '.').replace(/[^0-9.\-]/g, '');
+          const n = parseFloat(cleaned);
+          return (!isNaN(n) && n > 0) ? n : 1;
+        };
+
+        for (let i = startRowIdx; i < rows.length; i++) {
+          const safeRow = toSafeRow(rows[i]);
+          if (safeRow.length === 0 || safeRow.every(c => !c)) continue;
+
+          const desc = String(safeRow[descCol] || '').trim();
           if (!desc) continue;
+          // Ignorar filas de totales o subtotales al pie
+          const descNorm = normCell(desc);
+          if (/^(total|subtotal|iva|observaciones|firma|fecha)$/.test(descNorm)) continue;
 
-          const cant = parseFloat(row[cantCol]) || 1;
-          const unid = String(row[unidCol] || 'u').trim() || 'u';
+          const cant = parseNum(safeRow[cantCol]);
+          const rawUnid = unidCol !== -1 ? String(safeRow[unidCol] || '').trim() : '';
+          const unid = (rawUnid && rawUnid.length <= 15 && !/^\d+([.,]\d+)?$/.test(rawUnid)) ? rawUnid : 'u';
 
           items.push({
             id: `item_${items.length + 1}`,
@@ -1442,7 +1504,7 @@
         }
 
         if (items.length === 0) {
-          alert('No se detectaron filas válidas de materiales en la planilla. Verifica que contenga texto.');
+          alert('No se detectaron filas válidas de materiales en la planilla. Verifica que contenga texto o utiliza "+ Agregar Ítem Manualmente".');
           return;
         }
 
@@ -2604,29 +2666,40 @@
     reader.onload = async (e) => {
       try {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
         if (!rows || rows.length < 2) {
           alert('El Excel debe contener encabezados y al menos una fila de materiales.');
           return;
         }
-        const headers = rows[0].map(c => String(c || '').toLowerCase());
-        let descCol = headers.findIndex(c => c.includes('material') || c.includes('desc') || c.includes('item'));
-        let cantCol = headers.findIndex(c => c.includes('cant') || c.includes('stock'));
-        let unidCol = headers.findIndex(c => c.includes('unid') || c.includes('un'));
-        let ubicCol = headers.findIndex(c => c.includes('ubic') || c.includes('estant'));
+        const normCell = (val) => String(val ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const toSafeRow = (row) => Array.from(row || [], c => String(c ?? '').trim());
+
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(15, rows.length); i++) {
+          const rNorm = toSafeRow(rows[i]).map(normCell);
+          if (rNorm.some(c => c && (c.includes('material') || c.includes('desc') || c.includes('articulo') || c.includes('item')))) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+        const headers = toSafeRow(rows[headerRowIdx]).map(normCell);
+        let descCol = headers.findIndex(c => c && (c.includes('material') || c.includes('desc') || c.includes('articulo') || c.includes('item')));
+        let cantCol = headers.findIndex(c => c && (c.includes('cant') || c.includes('stock')));
+        let unidCol = headers.findIndex(c => c && (c.includes('unid') || c === 'un' || c === 'um'));
+        let ubicCol = headers.findIndex(c => c && (c.includes('ubic') || c.includes('estant')));
         if (descCol === -1) descCol = 0;
-        if (cantCol === -1) cantCol = 1;
-        if (unidCol === -1) unidCol = 2;
+        if (cantCol === -1) cantCol = descCol === 0 ? 1 : 0;
 
         const items = [];
-        for (let i = 1; i < rows.length; i++) {
-          const r = rows[i];
+        for (let i = headerRowIdx + 1; i < rows.length; i++) {
+          const r = toSafeRow(rows[i]);
           if (!r || !r[descCol]) continue;
+          const cantRaw = String(r[cantCol] ?? '').replace(',', '.');
           items.push({
             descripcion: String(r[descCol]).trim(),
-            cantidad: parseFloat(r[cantCol]) || 0,
-            unidad: String(r[unidCol] || 'u').trim(),
-            ubicacion: ubicCol !== -1 ? String(r[ubicCol] || '').trim() : 'Depósito Central'
+            cantidad: parseFloat(cantRaw) || 0,
+            unidad: unidCol !== -1 && r[unidCol] ? String(r[unidCol]).trim() : 'u',
+            ubicacion: ubicCol !== -1 && r[ubicCol] ? String(r[ubicCol]).trim() : 'Depósito Central'
           });
         }
         if (items.length === 0) {
@@ -2979,14 +3052,15 @@
           // Extraer con SheetJS
           const data = new Uint8Array(await file.arrayBuffer());
           const wb = XLSX.read(data, { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
           for (let i = 1; i < rows.length; i++) {
-            const r = rows[i];
-            if (r && r[0]) {
+            const r = Array.from(rows[i] || [], c => String(c ?? '').trim());
+            const descTxt = r[0] || r[1] || '';
+            if (descTxt) {
               itemsCotizados.push({
-                descripcion: String(r[0] || r[1] || '').trim(),
-                cantidad: parseFloat(r[1] || r[2]) || 1,
-                precio_total: parseFloat(r[3] || r[4]) || 0
+                descripcion: descTxt,
+                cantidad: parseFloat(String(r[1] || r[2] || '1').replace(',', '.')) || 1,
+                precio_total: parseFloat(String(r[3] || r[4] || '0').replace(',', '.')) || 0
               });
             }
           }
