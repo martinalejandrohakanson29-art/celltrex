@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS users (
 -- Proceso al que pertenece el usuario (CLARO, TECO o TODOS) para el modulo de Compras
 ALTER TABLE users ADD COLUMN IF NOT EXISTS proceso VARCHAR(20) NOT NULL DEFAULT 'TODOS';
 
+-- Número de WhatsApp del usuario para notificaciones automáticas de Compras
+ALTER TABLE users ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(40) NOT NULL DEFAULT '';
+
 DROP TRIGGER IF EXISTS set_timestamp_users ON users;
 CREATE TRIGGER set_timestamp_users
 BEFORE UPDATE ON users

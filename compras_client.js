@@ -120,8 +120,13 @@
           </button>
 
           <!-- Botón de Gestión de Usuarios y Roles -->
-          <button id="btnOpenUserAdminFromCompras" class="btn-celltrex-primary" style="padding:8px 14px; background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Configurar usuarios, contraseñas, roles y procesos CLARO/TECO">
+          <button id="btnOpenUserAdminFromCompras" class="btn-celltrex-primary" style="padding:8px 14px; background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Configurar usuarios, contraseñas, WhatsApp, roles y procesos CLARO/TECO">
             👥 <span>Usuarios y Roles</span>
+          </button>
+
+          <!-- Botón de Notificaciones WhatsApp (Configuración + Historial) -->
+          <button id="btnAbrirWhatsAppConfig" class="btn-celltrex-primary" style="padding:8px 14px; background:#15803D; color:#FFFFFF; border:none; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;" title="Configurar envío automático de alertas por WhatsApp y ver historial">
+            💬 <span>WhatsApp</span>
           </button>
 
           <!-- Campana de Notificaciones -->
@@ -841,6 +846,139 @@
                     </tr>
                   </thead>
                   <tbody id="stockMovimientosBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: CONFIGURACIÓN E HISTORIAL DE NOTIFICACIONES POR WHATSAPP -->
+      <div id="modalWhatsAppConfig" class="modal-overlay">
+        <div class="modal-dialog large" style="max-width:980px; display:flex; flex-direction:column; max-height:92vh;">
+          <div class="modal-head" style="background:#FFFFFF; flex-shrink:0;">
+            <div>
+              <div class="modal-title" style="display:flex; align-items:center; gap:8px; color:#15803D;">
+                <span>💬</span> Notificaciones Automáticas por WhatsApp
+              </div>
+              <div style="font-size:0.78rem; color:var(--celltrex-text-muted); margin-top:2px;">
+                Cada movimiento del proceso de compras avisa por WhatsApp al número cargado en cada usuario (desde <b>Usuarios y Roles</b>).
+              </div>
+            </div>
+            <button class="modal-close" data-close-modal="modalWhatsAppConfig">&times;</button>
+          </div>
+          <div class="modal-body" style="padding:20px 24px; overflow-y:auto; flex:1;">
+            <!-- Sub-pestañas WhatsApp -->
+            <div class="stock-subtabs">
+              <button type="button" class="stock-subtab-btn wa-subtab-btn active" data-wa-tab="waTabConfig">
+                ⚙️ Conexión API y Prueba
+              </button>
+              <button type="button" class="stock-subtab-btn wa-subtab-btn" data-wa-tab="waTabLogs">
+                📜 Historial de Envíos (<span id="waLogCount">0</span>)
+              </button>
+            </div>
+
+            <!-- SUB-TAB 1: CONFIGURACIÓN -->
+            <div id="waTabConfig" class="wa-subtab-pane">
+              <div style="background:#F0FDF4; border:1px solid #86EFAC; border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:0.81rem; color:#166534;">
+                <b>¿Cómo funciona?</b> Al crearse un pedido, revisarlo Depósito, enviarlo a proveedores, cargar presupuestos, aprobar/observar/rechazar, comprar o cambiar estado a listo/retirado, el sistema busca el número de WhatsApp del destinatario y dispara el mensaje automáticamente.
+              </div>
+
+              <div style="display:flex; gap:20px; align-items:center; margin-bottom:14px; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:8px; font-weight:800; font-size:0.86rem; color:var(--celltrex-navy); cursor:pointer;">
+                  <input type="checkbox" id="waCfgEnabled" checked style="width:18px; height:18px; accent-color:#15803D;" />
+                  Activar notificaciones por WhatsApp
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:0.82rem; color:var(--celltrex-text-muted); cursor:pointer;">
+                  <input type="checkbox" id="waCfgAdminCopy" style="width:16px; height:16px; accent-color:#0F766E;" />
+                  Enviar también copia a Administradores con WhatsApp
+                </label>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+                <div>
+                  <label style="font-size:0.78rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">Proveedor de Envío Automático</label>
+                  <select id="waCfgProvider" class="filter-select" style="width:100%;">
+                    <option value="evolution">🚀 Evolution API (Recomendado para VPS / Coolify)</option>
+                    <option value="waha">🐳 WAHA (WhatsApp HTTP API en Docker)</option>
+                    <option value="meta_cloud">☁️ Meta WhatsApp Cloud API (Oficial)</option>
+                    <option value="webhook">🔗 Webhook Genérico (n8n / Make / Zapier)</option>
+                    <option value="twilio">📞 Twilio WhatsApp API</option>
+                    <option value="callmebot">🤖 CallMeBot (Pruebas rápidas)</option>
+                    <option value="manual">📲 Modo Enlace Directo (wa.me manual en historial)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size:0.78rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">URL de tu Sistema Celltrex (opcional en mensaje)</label>
+                  <input type="url" id="waCfgAppUrl" class="filter-input" placeholder="https://compras.celltrex.com" style="width:100%;" />
+                </div>
+              </div>
+
+              <div id="waCfgFieldsGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:14px; background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; padding:14px; margin-bottom:16px;">
+                <div class="wa-field-group" data-providers="evolution,waha">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">URL del Servidor API (Evolution / WAHA)</label>
+                  <input type="url" id="waCfgApiUrl" class="filter-input" placeholder="https://evolution.tu-dominio.com" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="evolution,waha">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">Nombre de Instancia / Sesión</label>
+                  <input type="text" id="waCfgInstance" class="filter-input" placeholder="celltrex" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="meta_cloud">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">Meta Phone Number ID</label>
+                  <input type="text" id="waCfgPhoneId" class="filter-input" placeholder="Ej: 123456789012345" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="webhook">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">URL del Webhook (POST JSON)</label>
+                  <input type="url" id="waCfgWebhookUrl" class="filter-input" placeholder="https://n8n.tu-vps.com/webhook/celltrex-wa" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="twilio">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">Twilio Account SID</label>
+                  <input type="text" id="waCfgTwilioSid" class="filter-input" placeholder="ACxxxxxxxxxxxxxxxx" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="twilio">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">Número Remitente Twilio (From)</label>
+                  <input type="text" id="waCfgTwilioFrom" class="filter-input" placeholder="whatsapp:+14155238886" style="width:100%;" />
+                </div>
+                <div class="wa-field-group" data-providers="evolution,waha,meta_cloud,webhook,twilio,callmebot" style="grid-column: 1 / -1;">
+                  <label style="font-size:0.76rem; font-weight:700; color:var(--celltrex-navy); display:block; margin-bottom:4px;">API Key / Access Token / Auth Token</label>
+                  <input type="password" id="waCfgApiKey" class="filter-input" placeholder="Pega aquí tu API Key o Token (dejar sin cambios para conservar el actual)" style="width:100%;" />
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:flex-end; margin-bottom:18px;">
+                <button type="button" id="btnGuardarWhatsAppConfig" class="btn-celltrex-accent" style="background:#15803D; padding:9px 18px;">
+                  💾 Guardar Configuración WhatsApp
+                </button>
+              </div>
+
+              <!-- Prueba de envío -->
+              <div style="background:#FFFFFF; border:1px solid var(--celltrex-border); border-radius:10px; padding:14px 16px;">
+                <div style="font-weight:800; font-size:0.84rem; color:var(--celltrex-navy); margin-bottom:8px;">📲 Probar Envío de WhatsApp</div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                  <input type="tel" id="waTestPhone" class="filter-input" placeholder="+54 9 11 1234-5678" style="width:220px;" />
+                  <input type="text" id="waTestMsg" class="filter-input" placeholder="Mensaje de prueba opcional..." style="flex:1; min-width:220px;" />
+                  <button type="button" id="btnEnviarPruebaWhatsApp" class="btn-celltrex-primary" style="background:#0F766E;">
+                    🚀 Enviar Prueba
+                  </button>
+                </div>
+                <div id="waTestResultBox" style="margin-top:8px; font-size:0.8rem;"></div>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 2: HISTORIAL DE ENVÍOS -->
+            <div id="waTabLogs" class="wa-subtab-pane" style="display:none;">
+              <div style="max-height:420px; overflow-y:auto; border:1px solid var(--celltrex-border); border-radius:8px;">
+                <table class="compras-table" style="font-size:0.8rem;">
+                  <thead>
+                    <tr>
+                      <th style="padding:8px 10px;">Fecha</th>
+                      <th style="padding:8px 10px;">Destinatario</th>
+                      <th style="padding:8px 10px;">Evento / Mensaje</th>
+                      <th style="padding:8px 10px;">Estado</th>
+                      <th style="padding:8px 10px; text-align:right;">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="waLogsTableBody"></tbody>
                 </table>
               </div>
             </div>
@@ -4278,6 +4416,170 @@
     document.getElementById('navBrandHome')?.addEventListener('click', () => {
       switchView('kanban');
     });
+
+    // Modal Configuración e Historial de WhatsApp
+    document.getElementById('btnAbrirWhatsAppConfig')?.addEventListener('click', abrirModalWhatsApp);
+    document.getElementById('waCfgProvider')?.addEventListener('change', toggleWhatsAppProviderFields);
+    document.getElementById('btnGuardarWhatsAppConfig')?.addEventListener('click', guardarConfigWhatsApp);
+    document.getElementById('btnEnviarPruebaWhatsApp')?.addEventListener('click', enviarPruebaWhatsApp);
+    document.querySelectorAll('.wa-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const target = btn.getAttribute('data-wa-tab');
+        document.querySelectorAll('.wa-subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.wa-subtab-pane').forEach(p => {
+          p.style.display = p.id === target ? 'block' : 'none';
+        });
+        if (target === 'waTabLogs') await loadWhatsAppLogs();
+      });
+    });
+  }
+
+  function toggleWhatsAppProviderFields() {
+    const prov = document.getElementById('waCfgProvider')?.value || 'manual';
+    const grid = document.getElementById('waCfgFieldsGrid');
+    if (grid) grid.style.display = prov === 'manual' ? 'none' : 'grid';
+
+    document.querySelectorAll('.wa-field-group').forEach(el => {
+      const allowed = (el.getAttribute('data-providers') || '').split(',');
+      el.style.display = allowed.includes(prov) ? 'block' : 'none';
+    });
+  }
+
+  async function abrirModalWhatsApp() {
+    try {
+      const res = await fetch('/api/compras/whatsapp/config');
+      const json = await res.json();
+      if (json.success && json.data) {
+        const c = json.data;
+        document.getElementById('waCfgEnabled').checked = c.enabled !== false;
+        document.getElementById('waCfgAdminCopy').checked = Boolean(c.notify_admin_copy);
+        document.getElementById('waCfgProvider').value = c.provider || 'manual';
+        document.getElementById('waCfgAppUrl').value = c.app_url || window.location.origin;
+        document.getElementById('waCfgApiUrl').value = c.api_url || '';
+        document.getElementById('waCfgInstance').value = c.instance_name || 'celltrex';
+        document.getElementById('waCfgPhoneId').value = c.phone_number_id || '';
+        document.getElementById('waCfgWebhookUrl').value = c.webhook_url || '';
+        document.getElementById('waCfgTwilioSid').value = c.twilio_sid || '';
+        document.getElementById('waCfgTwilioFrom').value = c.twilio_from || '';
+        document.getElementById('waCfgApiKey').value = c.api_key || '';
+      }
+    } catch (e) {}
+
+    toggleWhatsAppProviderFields();
+    await loadWhatsAppLogs();
+    const resBox = document.getElementById('waTestResultBox');
+    if (resBox) resBox.innerHTML = '';
+    document.getElementById('modalWhatsAppConfig')?.classList.add('active');
+  }
+
+  async function guardarConfigWhatsApp() {
+    const payload = {
+      enabled: document.getElementById('waCfgEnabled')?.checked,
+      notify_admin_copy: document.getElementById('waCfgAdminCopy')?.checked,
+      provider: document.getElementById('waCfgProvider')?.value || 'manual',
+      app_url: document.getElementById('waCfgAppUrl')?.value || '',
+      api_url: document.getElementById('waCfgApiUrl')?.value || '',
+      instance_name: document.getElementById('waCfgInstance')?.value || '',
+      phone_number_id: document.getElementById('waCfgPhoneId')?.value || '',
+      webhook_url: document.getElementById('waCfgWebhookUrl')?.value || '',
+      twilio_sid: document.getElementById('waCfgTwilioSid')?.value || '',
+      twilio_from: document.getElementById('waCfgTwilioFrom')?.value || '',
+      api_key: document.getElementById('waCfgApiKey')?.value || ''
+    };
+    try {
+      const res = await fetch('/api/compras/whatsapp/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.success) {
+        alert('✅ Configuración de notificaciones WhatsApp guardada correctamente.');
+      } else {
+        alert('Error al guardar: ' + (json.error || 'Desconocido'));
+      }
+    } catch (err) {
+      alert('Error de conexión al guardar configuración WhatsApp');
+    }
+  }
+
+  async function enviarPruebaWhatsApp() {
+    const telefono = document.getElementById('waTestPhone')?.value.trim();
+    const mensaje = document.getElementById('waTestMsg')?.value.trim();
+    const resBox = document.getElementById('waTestResultBox');
+    if (!telefono) {
+      alert('Ingresa un número de WhatsApp para enviar la prueba (ej: +54 9 11 1234-5678).');
+      return;
+    }
+    if (resBox) resBox.innerHTML = '<span style="color:#0E4D5D; font-weight:700;">⏳ Enviando prueba...</span>';
+    try {
+      const res = await fetch('/api/compras/whatsapp/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telefono, mensaje })
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        const d = json.data;
+        if (d.estado === 'enviado') {
+          resBox.innerHTML = `<span style="color:#15803D; font-weight:700;">✅ ¡Mensaje enviado automáticamente a +${d.telefono}! (${d.detalle_respuesta})</span>`;
+        } else if (d.estado === 'pendiente_manual') {
+          resBox.innerHTML = `<span style="color:#B45309; font-weight:700;">📲 Modo enlace directo activo: <a href="${d.wa_link}" target="_blank" style="color:#15803D; text-decoration:underline; font-weight:800;">Abrir WhatsApp Web para +${d.telefono} ➜</a></span>`;
+        } else {
+          resBox.innerHTML = `<span style="color:#DC2626; font-weight:700;">❌ Error: ${d.detalle_respuesta}</span> <a href="${d.wa_link}" target="_blank" style="margin-left:8px; color:#15803D; font-weight:700;">Abrir enlace manual</a>`;
+        }
+        await loadWhatsAppLogs();
+      } else {
+        resBox.innerHTML = `<span style="color:#DC2626; font-weight:700;">❌ ${json.error || 'No se pudo enviar'}</span>`;
+      }
+    } catch (err) {
+      if (resBox) resBox.innerHTML = '<span style="color:#DC2626;">Error de conexión</span>';
+    }
+  }
+
+  async function loadWhatsAppLogs() {
+    try {
+      const res = await fetch('/api/compras/whatsapp/logs?limit=100');
+      const json = await res.json();
+      const tbody = document.getElementById('waLogsTableBody');
+      const countEl = document.getElementById('waLogCount');
+      if (!json.success || !Array.isArray(json.data)) return;
+      if (countEl) countEl.textContent = json.data.length;
+      if (!tbody) return;
+
+      if (json.data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:26px; color:var(--celltrex-text-muted);">Aún no se registraron notificaciones WhatsApp. Carga números de WhatsApp en Usuarios y Roles para comenzar.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      json.data.forEach(log => {
+        const badge = log.estado === 'enviado'
+          ? '<span style="background:#DCFCE7; color:#166534; font-weight:800; font-size:0.7rem; padding:2px 8px; border-radius:8px;">✅ Enviado Auto</span>'
+          : (log.estado === 'pendiente_manual'
+            ? '<span style="background:#FEF3C7; color:#92400E; font-weight:800; font-size:0.7rem; padding:2px 8px; border-radius:8px;">📲 Enlace Listo</span>'
+            : '<span style="background:#FEE2E2; color:#991B1B; font-weight:800; font-size:0.7rem; padding:2px 8px; border-radius:8px;">❌ Error</span>');
+
+        tbody.innerHTML += `
+          <tr>
+            <td style="padding:8px 10px; font-size:0.73rem; color:var(--celltrex-text-muted); white-space:nowrap;">${new Date(log.fecha).toLocaleString('es-AR')}</td>
+            <td style="padding:8px 10px;">
+              <div style="font-weight:700; color:var(--celltrex-navy);">${log.destinatario_nombre || '-'}</div>
+              <div style="font-size:0.72rem; color:#15803D; font-weight:700;">+${log.telefono}</div>
+            </td>
+            <td style="padding:8px 10px; max-width:340px;">
+              <div style="font-weight:700; font-size:0.78rem;">${log.titulo || '-'}</div>
+              <div style="font-size:0.72rem; color:var(--celltrex-text-muted); white-space:pre-line;">${(log.mensaje || '').slice(0, 180)}</div>
+              ${log.detalle_respuesta ? `<div style="font-size:0.68rem; color:#64748B; margin-top:2px;">${log.detalle_respuesta}</div>` : ''}
+            </td>
+            <td style="padding:8px 10px; white-space:nowrap;">${badge}</td>
+            <td style="padding:8px 10px; text-align:right; white-space:nowrap;">
+              ${log.wa_link ? `<a href="${log.wa_link}" target="_blank" class="btn-celltrex-primary" style="background:#15803D; padding:5px 10px; font-size:0.74rem; text-decoration:none;">💬 Abrir WA</a>` : ''}
+            </td>
+          </tr>
+        `;
+      });
+    } catch (e) {}
   }
 
   // Auto-arranque al cargar el DOM

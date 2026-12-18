@@ -30,3 +30,7 @@ Thumbs.db
 # Exported CSV data
 *.csv
 
+# WhatsApp API config & runtime delivery logs
+whatsapp_config.json
+compras_whatsapp_log.json
+

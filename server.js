@@ -789,7 +789,7 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const r = await db.query(
-      `SELECT id, name, email, password_hash, role, proceso, allowed_boards, is_active, created_at
+      `SELECT id, name, email, password_hash, role, proceso, whatsapp, allowed_boards, is_active, created_at
        FROM users WHERE LOWER(email) = LOWER($1)`,
       [cleanEmail]
     );
@@ -813,6 +813,7 @@ app.post('/api/auth/login', async (req, res) => {
       email: u.email,
       role: u.role,
       proceso: u.proceso || 'TODOS',
+      whatsapp: u.whatsapp || '',
       allowed_boards: typeof u.allowed_boards === 'string' ? JSON.parse(u.allowed_boards) : (u.allowed_boards || ['*']),
       is_active: u.is_active,
       created_at: u.created_at
@@ -830,7 +831,7 @@ app.get('/api/users', async (req, res) => {
   if (!db.isConnected) {
     const users = getFallbackUsers();
     const safeUsers = users.map(u => {
-      const copy = { ...u };
+      const copy = { ...u, whatsapp: u.whatsapp || '' };
       delete copy.password;
       return copy;
     });
@@ -839,11 +840,12 @@ app.get('/api/users', async (req, res) => {
 
   try {
     const r = await db.query(
-      `SELECT id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at
+      `SELECT id, name, email, role, proceso, whatsapp, allowed_boards, is_active, created_at, updated_at
        FROM users ORDER BY created_at ASC`
     );
     const users = r.rows.map(u => ({
       ...u,
+      whatsapp: u.whatsapp || '',
       allowed_boards: typeof u.allowed_boards === 'string' ? JSON.parse(u.allowed_boards) : (u.allowed_boards || ['*'])
     }));
     res.json({ success: true, source: 'postgresql', data: users });
@@ -855,7 +857,7 @@ app.get('/api/users', async (req, res) => {
 
 // 3. Crear usuario
 app.post('/api/users', async (req, res) => {
-  const { name, email, password, role, proceso, allowed_boards, is_active } = req.body;
+  const { name, email, password, role, proceso, whatsapp, allowed_boards, is_active } = req.body;
   if (!name || !email || !password) {
     return res.status(400).json({ success: false, error: 'Nombre, email y contraseña son obligatorios' });
   }
@@ -864,6 +866,7 @@ app.post('/api/users', async (req, res) => {
   const cleanPass = String(password).trim();
   const userRole = role || 'operator';
   const userProceso = (proceso || 'TODOS').toUpperCase();
+  const userWhatsapp = whatsapp ? String(whatsapp).trim() : '';
   const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
   const activeState = is_active !== false;
 
@@ -879,6 +882,7 @@ app.post('/api/users', async (req, res) => {
       password: cleanPass,
       role: userRole,
       proceso: userProceso,
+      whatsapp: userWhatsapp,
       allowed_boards: boardsList,
       is_active: activeState,
       created_at: new Date().toISOString()
@@ -897,10 +901,10 @@ app.post('/api/users', async (req, res) => {
     }
 
     const r = await db.query(
-      `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active, proceso)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at`,
-      [name.trim(), cleanEmail, cleanPass, userRole, JSON.stringify(boardsList), activeState, userProceso]
+      `INSERT INTO users (name, email, password_hash, role, allowed_boards, is_active, proceso, whatsapp)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, name, email, role, proceso, whatsapp, allowed_boards, is_active, created_at`,
+      [name.trim(), cleanEmail, cleanPass, userRole, JSON.stringify(boardsList), activeState, userProceso, userWhatsapp]
     );
 
     const created = r.rows[0];
@@ -915,9 +919,10 @@ app.post('/api/users', async (req, res) => {
 // 4. Actualizar usuario
 app.put('/api/users/:id', async (req, res) => {
   const { id } = req.params;
-  const { name, email, password, role, proceso, allowed_boards, is_active } = req.body;
+  const { name, email, password, role, proceso, whatsapp, allowed_boards, is_active } = req.body;
 
   const cleanEmail = email ? email.trim().toLowerCase() : null;
+  const cleanWhatsapp = whatsapp !== undefined ? String(whatsapp).trim() : null;
   const boardsList = Array.isArray(allowed_boards) && allowed_boards.length > 0 ? allowed_boards : ['*'];
 
   if (!db.isConnected) {
@@ -930,6 +935,7 @@ app.put('/api/users/:id', async (req, res) => {
     if (password && String(password).trim()) users[idx].password = String(password).trim();
     if (role) users[idx].role = role;
     if (proceso) users[idx].proceso = proceso.toUpperCase();
+    if (whatsapp !== undefined) users[idx].whatsapp = cleanWhatsapp;
     if (allowed_boards !== undefined) users[idx].allowed_boards = boardsList;
     if (is_active !== undefined) users[idx].is_active = !!is_active;
 
@@ -950,10 +956,11 @@ app.put('/api/users/:id', async (req, res) => {
              allowed_boards = COALESCE($5, allowed_boards),
              is_active = COALESCE($6, is_active),
              proceso = COALESCE($8, proceso),
+             whatsapp = COALESCE($9, whatsapp),
              updated_at = NOW()
          WHERE id = $7
-         RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at`,
-        [name ? name.trim() : null, cleanEmail, String(password).trim(), role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null]
+         RETURNING id, name, email, role, proceso, whatsapp, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, String(password).trim(), role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null, cleanWhatsapp]
       );
       if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
       const updated = r.rows[0];
@@ -968,10 +975,11 @@ app.put('/api/users/:id', async (req, res) => {
              allowed_boards = COALESCE($4, allowed_boards),
              is_active = COALESCE($5, is_active),
              proceso = COALESCE($7, proceso),
+             whatsapp = COALESCE($8, whatsapp),
              updated_at = NOW()
          WHERE id = $6
-         RETURNING id, name, email, role, proceso, allowed_boards, is_active, created_at, updated_at`,
-        [name ? name.trim() : null, cleanEmail, role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null]
+         RETURNING id, name, email, role, proceso, whatsapp, allowed_boards, is_active, created_at, updated_at`,
+        [name ? name.trim() : null, cleanEmail, role || null, JSON.stringify(boardsList), is_active !== undefined ? is_active : null, id, proceso ? proceso.toUpperCase() : null, cleanWhatsapp]
       );
       if (r.rows.length === 0) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
       const updated = r.rows[0];

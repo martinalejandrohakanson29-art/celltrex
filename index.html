@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <!-- Módulo de Compras Celltrex S.A. -->
-  <link rel="stylesheet" href="compras_styles.css?v=20261218">
+  <link rel="stylesheet" href="compras_styles.css?v=20261218_wa">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -3440,6 +3440,7 @@ CREATE TABLE card_attachments (
               <thead>
                 <tr style="border-bottom:2px solid #E2E8F0; text-align:left; color:#64748B; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">
                   <th style="padding:10px 12px;">Usuario</th>
+                  <th style="padding:10px 12px;">📱 WhatsApp</th>
                   <th style="padding:10px 12px;">Rol / Nivel</th>
                   <th style="padding:10px 12px;">Proceso Asignado</th>
                   <th style="padding:10px 12px;">Tableros Autorizados</th>
@@ -3468,7 +3469,7 @@ CREATE TABLE card_attachments (
           <form id="formUserAdmin" onsubmit="event.preventDefault(); saveUserAdmin();">
             <input type="hidden" id="userFormId" value="" />
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:16px; margin-bottom:16px;">
               <div>
                 <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-main); margin-bottom:4px;">
                   Nombre Completo *
@@ -3481,6 +3482,16 @@ CREATE TABLE card_attachments (
                   Correo Electrónico (Login) *
                 </label>
                 <input type="email" id="userFormEmail" required class="input-text" placeholder="usuario@celltrex.com" style="width:100%;" />
+              </div>
+
+              <div>
+                <label style="display:block; font-size:0.78rem; font-weight:700; color:#15803D; margin-bottom:4px;">
+                  📱 Número de WhatsApp
+                </label>
+                <input type="tel" id="userFormWhatsapp" class="input-text" placeholder="+54 9 11 1234-5678" style="width:100%;" />
+                <div style="font-size:0.69rem; color:#64748B; margin-top:2px;">
+                  Recibirá avisos automáticos ante movimientos de compras.
+                </div>
               </div>
             </div>
 
@@ -10213,6 +10224,10 @@ CREATE TABLE card_attachments (
 
         const isMainAdmin = u.email && u.email.toLowerCase() === 'administracion@celltrex.com';
 
+        const waHtml = (u.whatsapp && String(u.whatsapp).trim())
+          ? `<span style="background:#DCFCE7; color:#166534; border:1px solid #86EFAC; font-weight:700; font-size:0.74rem; padding:3px 8px; border-radius:10px; white-space:nowrap;">📱 ${esc(u.whatsapp)}</span>`
+          : `<span style="color:#94A3B8; font-size:0.74rem; font-style:italic;">Sin cargar</span>`;
+
         tr.innerHTML = `
           <td>
             <div style="display:flex; align-items:center; gap:10px;">
@@ -10224,6 +10239,9 @@ CREATE TABLE card_attachments (
                 <div style="font-size:0.72rem; color:var(--text-muted);">${esc(u.email)}</div>
               </div>
             </div>
+          </td>
+          <td>
+            ${waHtml}
           </td>
           <td>
             <span class="role-badge ${rInfo.class}">${rInfo.icon} ${rInfo.label}</span>
@@ -10264,6 +10282,8 @@ CREATE TABLE card_attachments (
       document.getElementById('userFormId').value = '';
       document.getElementById('userFormName').value = '';
       document.getElementById('userFormEmail').value = '';
+      const waInp = document.getElementById('userFormWhatsapp');
+      if (waInp) waInp.value = '';
       document.getElementById('userFormPassword').value = '';
       document.getElementById('userFormPassword').required = true;
       document.getElementById('userFormPasswordHint').innerText = '*';
@@ -10294,6 +10314,8 @@ CREATE TABLE card_attachments (
       document.getElementById('userFormId').value = user.id;
       document.getElementById('userFormName').value = user.name || '';
       document.getElementById('userFormEmail').value = user.email || '';
+      const waInp = document.getElementById('userFormWhatsapp');
+      if (waInp) waInp.value = user.whatsapp || '';
       document.getElementById('userFormPassword').value = '';
       document.getElementById('userFormPassword').required = false;
       document.getElementById('userFormPasswordHint').innerText = '(opcional)';
@@ -10386,6 +10408,7 @@ CREATE TABLE card_attachments (
       const id = document.getElementById('userFormId').value.trim();
       const name = document.getElementById('userFormName').value.trim();
       const email = document.getElementById('userFormEmail').value.trim().toLowerCase();
+      const whatsapp = (document.getElementById('userFormWhatsapp')?.value || '').trim();
       const password = document.getElementById('userFormPassword').value.trim();
       const role = document.getElementById('userFormRole').value;
       const proceso = (document.getElementById('userFormProceso')?.value || 'TODOS').toUpperCase();
@@ -10413,6 +10436,7 @@ CREATE TABLE card_attachments (
       const payload = {
         name,
         email,
+        whatsapp,
         role,
         proceso,
         allowed_boards: allowedBoards,
@@ -10744,6 +10768,6 @@ CREATE TABLE card_attachments (
     });
   </script>
   <!-- Cliente Módulo de Compras Celltrex -->
-  <script src="compras_client.js?v=20261218"></script>
+  <script src="compras_client.js?v=20261218_wa"></script>
 </body>
 </html>

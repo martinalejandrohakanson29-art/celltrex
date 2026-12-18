@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const whatsappService = require('./whatsapp_service');
 
 // Archivos de persistencia local
 const SOLICITUDES_FILE = path.join(__dirname, 'compras_solicitudes.json');
@@ -243,6 +244,24 @@ function createNotificacion({ titulo, mensaje, solicitud_id, target_role, target
   // Mantener las últimas 200 notificaciones
   if (all.length > 200) all.length = 200;
   writeJSON(NOTIFICACIONES_FILE, all);
+
+  // Disparar notificación por WhatsApp en segundo plano (no bloquea la respuesta)
+  try {
+    const solMeta = solicitud_id ? getSolicitudById(solicitud_id) : null;
+    whatsappService.notifyComprasEvent({
+      titulo,
+      mensaje,
+      solicitud_id: solicitud_id || '',
+      solicitud_codigo: solMeta?.codigo || '',
+      sitio_name: solMeta?.sitio_name || '',
+      proceso: solMeta?.proceso || '',
+      target_role: target_role || '',
+      target_email: target_email || '',
+      icon,
+      created_by
+    }).catch(err => console.warn('[WhatsApp] Error asíncrono:', err.message));
+  } catch (e) {}
+
   return notif;
 }
 
@@ -1461,6 +1480,19 @@ function addComentario(solicitudId, { mensaje, user }) {
   });
 
   saveSolicitud(sol);
+
+  // Notificar a la contraparte por sistema + WhatsApp
+  const authorRole = (user?.role || '').toLowerCase();
+  createNotificacion({
+    titulo: `Nuevo Comentario en ${sol.codigo}`,
+    mensaje: `${user?.name || 'Un usuario'} escribió: "${mensaje.trim().substring(0, 140)}"`,
+    solicitud_id: sol.id,
+    target_role: authorRole === 'solicitante' ? 'compras' : '',
+    target_email: authorRole !== 'solicitante' ? sol.created_by?.email : '',
+    icon: '💬',
+    created_by: user?.name || 'Usuario'
+  });
+
   return nuevoComentario;
 }
 
@@ -1500,6 +1532,17 @@ function addPresupuestoProveedor(solicitudId, { proveedor, rubro, monto_total, m
   });
 
   saveSolicitud(sol);
+
+  // Notificar al solicitante por sistema + WhatsApp que se cargó un nuevo presupuesto
+  createNotificacion({
+    titulo: `Nuevo Presupuesto Cargado: ${sol.codigo}`,
+    mensaje: `${user?.name || 'Compras'} cargó presupuesto de "${proveedor}" (${moneda} ${Number(monto_total || 0).toLocaleString('es-AR')}) para "${sol.sitio_name}". Cobertura IA: ${comparacion.porcentaje_cotizado}%.`,
+    solicitud_id: sol.id,
+    target_email: sol.created_by?.email,
+    icon: '⚖️',
+    created_by: user?.name || 'Compras'
+  });
+
   return nuevoPresupuesto;
 }
 

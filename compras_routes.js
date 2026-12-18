@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
 const comprasService = require('./compras_service');
+const whatsappService = require('./whatsapp_service');
 
 // Configuración de Multer para archivos de compras
 const uploadDir = path.join(__dirname, 'uploads', 'compras');
@@ -420,6 +421,47 @@ router.delete('/stock/:id', (req, res) => {
     res.json({ success: true });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 22. WhatsApp: Obtener configuración actual (sin exponer API Key en texto plano)
+router.get('/whatsapp/config', (req, res) => {
+  try {
+    res.json({ success: true, data: whatsappService.getPublicWhatsAppConfig() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 23. WhatsApp: Guardar configuración de proveedor (Evolution API / WAHA / Meta Cloud / Webhook / Twilio / Manual)
+router.put('/whatsapp/config', (req, res) => {
+  try {
+    const saved = whatsappService.saveWhatsAppConfig(req.body || {});
+    res.json({ success: true, data: saved });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 24. WhatsApp: Enviar mensaje de prueba
+router.post('/whatsapp/test', async (req, res) => {
+  try {
+    const { telefono, mensaje } = req.body || {};
+    const result = await whatsappService.enviarMensajePrueba(telefono, mensaje);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 25. WhatsApp: Historial de envíos y enlaces directos wa.me
+router.get('/whatsapp/logs', (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit, 10) || 100;
+    const logs = whatsappService.getWhatsAppLogs(limit);
+    res.json({ success: true, data: logs });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
