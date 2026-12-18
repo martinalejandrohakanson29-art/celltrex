@@ -47,14 +47,25 @@ router.post('/sitios', (req, res) => {
   }
 });
 
-// 3. Listar solicitudes con filtros
+// 3. Listar solicitudes con filtros y orden
 router.get('/solicitudes', (req, res) => {
   try {
-    const { estado, sitio_id, rubro, proceso, search } = req.query;
-    const solicitudes = comprasService.getSolicitudes({ estado, sitio_id, rubro, proceso, search });
+    const { estado, sitio_id, rubro, proceso, search, sort } = req.query;
+    const solicitudes = comprasService.getSolicitudes({ estado, sitio_id, rubro, proceso, search, sort });
     res.json({ success: true, data: solicitudes });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 3B. Guardar orden manual de solicitudes (Drag & Drop / flechas)
+router.put('/solicitudes/reordenar', (req, res) => {
+  try {
+    const { ordered_ids } = req.body;
+    const updated = comprasService.reordenarSolicitudes(ordered_ids || []);
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 
@@ -66,6 +77,45 @@ router.get('/solicitudes/:id', (req, res) => {
     res.json({ success: true, data: sol });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 4B. Eliminar una solicitud mal cargada
+router.delete('/solicitudes/:id', (req, res) => {
+  try {
+    const deleted = comprasService.deleteSolicitud(req.params.id);
+    res.json({ success: true, data: { id: deleted.id, codigo: deleted.codigo } });
+  } catch (err) {
+    res.status(404).json({ success: false, error: err.message });
+  }
+});
+
+// 4C. Descargar archivo original (Excel o PDF) subido por el solicitante con su nombre original
+router.get('/solicitudes/:id/archivo-original', (req, res) => {
+  try {
+    const sol = comprasService.getSolicitudById(req.params.id);
+    if (!sol || !sol.archivo_original || !sol.archivo_original.filename) {
+      return res.status(404).json({ success: false, error: 'Esta solicitud no posee archivo original adjunto' });
+    }
+    const filePath = path.join(uploadDir, path.basename(sol.archivo_original.filename));
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: 'El archivo original no se encuentra en el servidor' });
+    }
+    const downloadName = sol.archivo_original.originalname || sol.archivo_original.filename;
+    return res.download(filePath, downloadName);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 4D. Mover manualmente materiales entre categorías/rubros en el Separador IA
+router.put('/solicitudes/:id/items-rubros', (req, res) => {
+  try {
+    const { cambios, user } = req.body;
+    const result = comprasService.actualizarRubrosItems(req.params.id, cambios || [], user);
+    res.json({ success: true, data: result.solicitud, movidos: result.movidos });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 

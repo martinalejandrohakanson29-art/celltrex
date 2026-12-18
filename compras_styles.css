@@ -835,3 +835,81 @@
   color: #991B1B;
 }
 
+/* Reordenamiento manual (Drag & Drop) y Agrupación de Solicitudes */
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: #94A3B8;
+  cursor: grab;
+  font-size: 1rem;
+  border-radius: 4px;
+  user-select: none;
+}
+
+.drag-handle:hover {
+  background: #E2E8F0;
+  color: var(--celltrex-navy);
+}
+
+tr.sol-row-dragging {
+  opacity: 0.45;
+  background: #E0F7FA !important;
+}
+
+tr.sol-row-dragover td {
+  border-top: 3px solid var(--celltrex-teal) !important;
+}
+
+tr.group-header-row td {
+  background: #F1F5F9 !important;
+  color: var(--celltrex-navy);
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 10px 16px;
+  border-top: 2px solid #CBD5E1;
+  border-bottom: 1px solid #CBD5E1;
+}
+
+.btn-order-mini {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #475569;
+  cursor: pointer;
+}
+
+.btn-order-mini:hover {
+  background: var(--celltrex-teal-light);
+  border-color: var(--celltrex-teal);
+  color: var(--celltrex-navy);
+}
+
+.btn-delete-sol {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-delete-sol:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
+tr.ia-row-modified td {
+  background: #FFFBEB !important;
+}
+
+

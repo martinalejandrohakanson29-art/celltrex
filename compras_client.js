@@ -19,6 +19,9 @@
     filtroRubro: '',
     filtroProceso: '',
     busqueda: '',
+    sortBy: 'fecha_desc',
+    groupBy: '',
+    iaPendingRubros: {},
     solicitudActiva: null,
     itemsNuevaSolicitud: [],
     currentUser: null
@@ -196,9 +199,31 @@
           </button>
         </div>
 
-        <button id="btnGestionarSitios" class="btn-celltrex-primary" style="background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); font-size:0.82rem; padding:8px 12px;">
-          🏢 Base de Sitios (<span id="countSitiosToolbar">0</span>)
-        </button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <select id="comprasSortBy" class="filter-select" style="font-weight:700; font-size:0.8rem; border-color:#CBD5E1;" title="Ordenar pedidos">
+            <option value="fecha_desc">📅 Más recientes</option>
+            <option value="fecha_asc">📅 Más antiguos</option>
+            <option value="manual">🔀 Orden Manual (Arrastrar)</option>
+            <option value="sitio_asc">🏢 Sitio (A → Z)</option>
+            <option value="estado_asc">📊 Por Estado</option>
+            <option value="codigo_asc">🔢 Por Código</option>
+          </select>
+
+          <select id="comprasGroupBy" class="filter-select" style="font-weight:700; font-size:0.8rem; border-color:#CBD5E1;" title="Agrupar pedidos">
+            <option value="">📑 Sin Agrupar</option>
+            <option value="sitio">🏢 Agrupar por Sitio</option>
+            <option value="estado">📊 Agrupar por Estado</option>
+            <option value="proceso">🔴🔵 Agrupar por Proceso</option>
+          </select>
+
+          <button id="btnExportarSolicitudesPDF" class="btn-celltrex-primary" style="background:#B91C1C; color:#FFFFFF; border:none; font-size:0.82rem; padding:8px 13px;" title="Exportar listado actual (con orden y agrupación aplicada) a PDF">
+            📄 Exportar PDF
+          </button>
+
+          <button id="btnGestionarSitios" class="btn-celltrex-primary" style="background:#FFFFFF; color:var(--celltrex-navy); border:1px solid var(--celltrex-border); font-size:0.82rem; padding:8px 12px;">
+            🏢 Base de Sitios (<span id="countSitiosToolbar">0</span>)
+          </button>
+        </div>
       </div>
 
       <!-- Tabla de Solicitudes -->
@@ -206,6 +231,7 @@
         <table class="compras-table">
           <thead>
             <tr>
+              <th style="width:44px; text-align:center;" title="Arrastrar para reordenar manualmente">↕</th>
               <th>Código</th>
               <th>Sitio / Destino</th>
               <th>Rubros</th>
@@ -218,7 +244,7 @@
           </thead>
           <tbody id="comprasTableBody">
             <tr>
-              <td colspan="8" style="text-align:center; padding:30px; color:var(--celltrex-text-muted);">
+              <td colspan="9" style="text-align:center; padding:30px; color:var(--celltrex-text-muted);">
                 Cargando solicitudes de compras...
               </td>
             </tr>
@@ -399,7 +425,10 @@
                 Solicitado por <b id="detSolicitante">Usuario</b> el <span id="detFecha">Fecha</span>
               </div>
             </div>
-            <button class="modal-close" data-close-modal="modalDetalleSolicitud">&times;</button>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div id="detHeaderArchivoOriginal"></div>
+              <button class="modal-close" data-close-modal="modalDetalleSolicitud">&times;</button>
+            </div>
           </div>
 
           <!-- Alerta Flotante Descartable de Modificaciones del Solicitante (Ubicada arriba de las pestañas) -->
@@ -482,16 +511,21 @@
 
             <!-- TAB 2: SEPARADOR IA POR PROVEEDOR -->
             <div id="tabClasificacionIA" class="detail-tab-pane" style="display:none;">
-              <div class="ia-summary-banner">
-                <div>
+              <div class="ia-summary-banner" style="flex-wrap:wrap; gap:12px;">
+                <div style="flex:1; min-width:260px;">
                   <h3 style="margin:0; font-size:1.1rem; font-weight:800;">🤖 Asistente de Clasificación Celltrex IA</h3>
                   <p style="margin:4px 0 0 0; font-size:0.82rem; opacity:0.9;">
-                    La IA analizó las especificaciones técnicas del Excel y agrupó los materiales por rubro para que puedas descargar y enviar un archivo limpio a cada proveedor.
+                    Puedes mover manualmente cualquier material a otra categoría usando su selector y hacer clic en <b>Actualizar Categorías</b> para regenerar los grupos y sus Excel actualizados.
                   </p>
                 </div>
-                <button id="btnMarcarEnviadoProveedor" class="btn-celltrex-accent" style="white-space:nowrap;">
-                  📤 Marcar como Enviado al Proveedor
-                </button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" id="btnGuardarRubrosIA" class="btn-celltrex-primary" style="background:#F59E0B; color:#0F172A; font-weight:800; white-space:nowrap; display:none;">
+                    💾 Actualizar Categorías (<span id="countCambiosRubrosIA">0</span>)
+                  </button>
+                  <button id="btnMarcarEnviadoProveedor" class="btn-celltrex-accent" style="white-space:nowrap;">
+                    📤 Marcar como Enviado al Proveedor
+                  </button>
+                </div>
               </div>
 
               <div id="detGruposRubrosContainer" style="display:flex; flex-direction:column; gap:16px;">
@@ -958,6 +992,7 @@
       if (state.filtroRubro) params.append('rubro', state.filtroRubro);
       if (state.filtroProceso) params.append('proceso', state.filtroProceso);
       if (state.busqueda) params.append('search', state.busqueda);
+      if (state.sortBy === 'manual') params.append('sort', 'manual');
 
       const res = await fetch(`/api/compras/solicitudes?${params.toString()}`);
       const json = await res.json();
@@ -969,6 +1004,264 @@
     } catch (err) {
       console.error('Error al cargar solicitudes:', err);
     }
+  }
+
+  // Obtener solicitudes ordenadas según selección del usuario
+  function getSortedSolicitudes() {
+    const list = (state.solicitudes || []).slice();
+    const s = state.sortBy || 'fecha_desc';
+    if (s === 'manual') {
+      return list.sort((a, b) => {
+        const oa = typeof a.orden === 'number' ? a.orden : 999999;
+        const ob = typeof b.orden === 'number' ? b.orden : 999999;
+        if (oa !== ob) return oa - ob;
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+    }
+    if (s === 'fecha_asc') {
+      return list.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    }
+    if (s === 'sitio_asc') {
+      return list.sort((a, b) => (a.sitio_name || '').localeCompare(b.sitio_name || ''));
+    }
+    if (s === 'estado_asc') {
+      return list.sort((a, b) => (a.estado_label || a.estado || '').localeCompare(b.estado_label || b.estado || ''));
+    }
+    if (s === 'codigo_asc') {
+      return list.sort((a, b) => (a.codigo || '').localeCompare(b.codigo || ''));
+    }
+    return list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+
+  // Agrupar solicitudes ordenadas según criterio (sitio / estado / proceso / sin agrupar)
+  function getGroupedSolicitudes() {
+    const sorted = getSortedSolicitudes();
+    const gb = state.groupBy || '';
+    if (!gb) {
+      return [{ key: '__all__', label: '', items: sorted }];
+    }
+
+    const groupsMap = new Map();
+    sorted.forEach(sol => {
+      let key = '';
+      let label = '';
+      if (gb === 'sitio') {
+        key = sol.sitio_name || 'Sin Sitio';
+        label = `🏢 Sitio: ${key}`;
+      } else if (gb === 'estado') {
+        key = sol.estado_label || sol.estado || 'Sin Estado';
+        label = `📊 Estado: ${key}`;
+      } else if (gb === 'proceso') {
+        const p = (sol.proceso || 'CLARO').toUpperCase();
+        key = p;
+        label = p === 'TECO' ? '🔵 Proceso TECO' : '🔴 Proceso CLARO';
+      }
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, { key, label, items: [] });
+      }
+      groupsMap.get(key).items.push(sol);
+    });
+
+    return Array.from(groupsMap.values());
+  }
+
+  // Guardar orden manual en servidor
+  async function persistirOrdenManual(orderedIds) {
+    try {
+      // Actualizar orden localmente de inmediato
+      const idxMap = new Map();
+      orderedIds.forEach((id, i) => idxMap.set(id, i));
+      state.solicitudes.forEach(s => {
+        if (idxMap.has(s.id)) s.orden = idxMap.get(s.id);
+      });
+      state.sortBy = 'manual';
+      const selSort = document.getElementById('comprasSortBy');
+      if (selSort) selSort.value = 'manual';
+
+      await fetch('/api/compras/solicitudes/reordenar', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ordered_ids: orderedIds })
+      });
+      renderSolicitudesTable();
+    } catch (err) {
+      console.error('Error guardando orden manual:', err);
+    }
+  }
+
+  // Mover un pedido arriba/abajo manualmente
+  async function moverSolicitudManual(solId, delta) {
+    const sorted = getSortedSolicitudes();
+    const idx = sorted.findIndex(s => s.id === solId);
+    if (idx === -1) return;
+    const newIdx = idx + delta;
+    if (newIdx < 0 || newIdx >= sorted.length) return;
+    const [moved] = sorted.splice(idx, 1);
+    sorted.splice(newIdx, 0, moved);
+    await persistirOrdenManual(sorted.map(s => s.id));
+  }
+
+  // Eliminar una solicitud mal cargada
+  async function eliminarSolicitudUI(solId, codigo) {
+    if (!confirm(`⚠️ ¿Estás seguro de que deseas eliminar permanentemente la solicitud ${codigo}?\n\nEsta acción no se puede deshacer y quita el pedido mal cargado del sistema.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/compras/solicitudes/${solId}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        if (state.solicitudActiva && state.solicitudActiva.id === solId) {
+          document.getElementById('modalDetalleSolicitud')?.classList.remove('active');
+          state.solicitudActiva = null;
+        }
+        await loadSolicitudes();
+        await loadNotificaciones();
+        alert(`🗑️ Solicitud ${codigo} eliminada correctamente.`);
+      } else {
+        alert('Error al eliminar solicitud: ' + (json.error || 'Desconocido'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión al eliminar solicitud');
+    }
+  }
+
+  // Exportar listado actual (respetando filtros, orden y agrupación) a PDF
+  function exportarSolicitudesPDF() {
+    const groups = getGroupedSolicitudes();
+    const totalCount = groups.reduce((acc, g) => acc + g.items.length, 0);
+    if (totalCount === 0) {
+      alert('No hay pedidos visibles para exportar con los filtros actuales.');
+      return;
+    }
+
+    const fechaHoy = new Date().toLocaleString('es-AR');
+    const sortLabels = {
+      fecha_desc: 'Fecha (Más recientes)',
+      fecha_asc: 'Fecha (Más antiguos)',
+      manual: 'Orden Manual',
+      sitio_asc: 'Sitio (A → Z)',
+      estado_asc: 'Estado',
+      codigo_asc: 'Código'
+    };
+    const groupLabels = {
+      '': 'Sin agrupar',
+      sitio: 'Agrupado por Sitio',
+      estado: 'Agrupado por Estado',
+      proceso: 'Agrupado por Proceso (CLARO / TECO)'
+    };
+
+    const filtrosDesc = [
+      state.filtroProceso ? `Proceso: ${state.filtroProceso}` : 'Proceso: Todos',
+      state.filtroEstado ? `Estado: ${state.filtroEstado}` : 'Estado: Todos',
+      `Orden: ${sortLabels[state.sortBy] || state.sortBy}`,
+      groupLabels[state.groupBy] || 'Sin agrupar'
+    ].join('  |  ');
+
+    // Usar jsPDF + autoTable si está disponible para descarga directa en .pdf
+    if (window.jspdf && window.jspdf.jsPDF) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+
+      // Encabezado corporativo Celltrex
+      doc.setFillColor(14, 77, 93);
+      doc.rect(0, 0, doc.internal.pageSize.getWidth(), 62, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text('CELLTREX S.A. - Reporte de Pedidos de Compras y Depósito', 32, 28);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Generado: ${fechaHoy}   |   Total de pedidos: ${totalCount}   |   Usuario: ${state.currentUser?.name || 'Operador'}`, 32, 44);
+      doc.setFontSize(8.5);
+      doc.text(filtrosDesc, 32, 56);
+
+      let cursorY = 78;
+
+      groups.forEach((grp) => {
+        if (grp.label) {
+          if (cursorY > doc.internal.pageSize.getHeight() - 100) {
+            doc.addPage();
+            cursorY = 40;
+          }
+          doc.setFillColor(241, 245, 249);
+          doc.rect(32, cursorY, doc.internal.pageSize.getWidth() - 64, 20, 'F');
+          doc.setTextColor(14, 77, 93);
+          doc.setFontSize(10);
+          doc.setFont('helvetica', 'bold');
+          const cleanGrpTitle = grp.label.replace(/[^\x20-\x7EÁÉÍÓÚáéíóúÑñ→\/\(\)\-:]/g, '').trim();
+          doc.text(`${cleanGrpTitle}  (${grp.items.length} pedido/s)`, 40, cursorY + 13);
+          cursorY += 24;
+        }
+
+        const bodyRows = grp.items.map((sol, idx) => {
+          const fechaFmt = new Date(sol.created_at).toLocaleDateString('es-AR', {
+            day: '2-digit', month: '2-digit', year: 'numeric'
+          });
+          const itemsCount = (sol.items || []).length;
+          const origCount = (sol.items_originales || sol.items || []).length;
+          const matSummary = (sol.items || []).slice(0, 3).map(it => `${it.cantidad} ${it.unidad} ${it.descripcion}`).join('; ');
+          const extraDots = itemsCount > 3 ? ` (+${itemsCount - 3} más)` : '';
+          const depInfo = sol.deposito_revisado && sol.revision_deposito ? ` [Depurado: ${origCount}->${itemsCount}]` : '';
+
+          return [
+            idx + 1,
+            `${sol.codigo}\n(${(sol.proceso || 'CLARO').toUpperCase()})`,
+            sol.sitio_name || '-',
+            (sol.rubros || []).join(', ') || '-',
+            `${itemsCount} ítems${depInfo}\n${matSummary}${extraDots}`,
+            sol.created_by?.name || '-',
+            sol.estado_label || sol.estado,
+            fechaFmt
+          ];
+        });
+
+        doc.autoTable({
+          startY: cursorY,
+          margin: { left: 32, right: 32 },
+          head: [['#', 'Código / Proc.', 'Sitio / Destino', 'Rubros', 'Materiales (Resumen)', 'Solicitante', 'Estado', 'Fecha']],
+          body: bodyRows,
+          styles: { fontSize: 7.8, cellPadding: 5, valign: 'top', overflow: 'linebreak' },
+          headStyles: { fillColor: [14, 77, 93], textColor: 255, fontStyle: 'bold', fontSize: 8 },
+          alternateRowStyles: { fillColor: [248, 250, 252] },
+          columnStyles: {
+            0: { cellWidth: 24, halign: 'center' },
+            1: { cellWidth: 74, fontStyle: 'bold' },
+            2: { cellWidth: 115 },
+            3: { cellWidth: 100 },
+            4: { cellWidth: 215 },
+            5: { cellWidth: 85 },
+            6: { cellWidth: 92, fontStyle: 'bold' },
+            7: { cellWidth: 56 }
+          }
+        });
+
+        cursorY = doc.lastAutoTable.finalY + 14;
+      });
+
+      const fileDate = new Date().toISOString().slice(0, 10);
+      doc.save(`Celltrex_Pedidos_Compras_${fileDate}.pdf`);
+      return;
+    }
+
+    // Fallback de impresión limpia si jsPDF no cargó
+    const win = window.open('', '_blank');
+    if (!win) {
+      alert('Permite las ventanas emergentes para exportar el PDF.');
+      return;
+    }
+    let htmlSections = '';
+    groups.forEach(g => {
+      if (g.label) htmlSections += `<h3 style="background:#f1f5f9;padding:8px 12px;color:#0E4D5D;">${g.label} (${g.items.length})</h3>`;
+      htmlSections += `<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
+        <thead style="background:#0E4D5D;color:#fff;"><tr><th>Código</th><th>Proceso</th><th>Sitio</th><th>Materiales</th><th>Solicitante</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>`;
+      g.items.forEach(s => {
+        htmlSections += `<tr><td>${s.codigo}</td><td>${s.proceso || 'CLARO'}</td><td>${s.sitio_name}</td><td>${(s.items || []).length} ítems</td><td>${s.created_by?.name || '-'}</td><td>${s.estado_label || s.estado}</td><td>${new Date(s.created_at).toLocaleDateString('es-AR')}</td></tr>`;
+      });
+      htmlSections += '</tbody></table>';
+    });
+    win.document.write(`<html><head><title>Reporte Compras Celltrex</title></head><body style="font-family:sans-serif;padding:20px;"><h2>CELLTREX S.A. - Reporte de Pedidos</h2><p>${filtrosDesc}</p>${htmlSections}<script>window.print();</script></body></html>`);
+    win.document.close();
   }
 
   // Renderizar Tarjetas de KPIs (con discriminación CLARO, TECO y Revisión Depósito)
@@ -1074,15 +1367,20 @@
     });
   }
 
-  // Renderizar Tabla de Solicitudes
+  // Renderizar Tabla de Solicitudes (con Orden Manual Drag & Drop, Agrupación, Descarga Original y Eliminación)
+  let draggedSolId = null;
+
   function renderSolicitudesTable() {
     const tbody = document.getElementById('comprasTableBody');
     if (!tbody) return;
 
-    if (state.solicitudes.length === 0) {
+    const groups = getGroupedSolicitudes();
+    const totalCount = groups.reduce((acc, g) => acc + g.items.length, 0);
+
+    if (totalCount === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" style="text-align:center; padding:40px; color:var(--celltrex-text-muted);">
+          <td colspan="9" style="text-align:center; padding:40px; color:var(--celltrex-text-muted);">
             <div style="font-size:2rem; margin-bottom:8px;">📦</div>
             <div style="font-weight:700;">No hay solicitudes que coincidan con los filtros</div>
             <div style="font-size:0.8rem; margin-top:4px;">Haz clic en "+ Nueva Solicitud de Materiales" para cargar una.</div>
@@ -1093,74 +1391,162 @@
     }
 
     tbody.innerHTML = '';
-    state.solicitudes.forEach(sol => {
-      const badgeClase = getBadgeClassForEstado(sol.estado);
-      const itemsCount = sol.items ? sol.items.length : 0;
-      const origCount = sol.items_originales ? sol.items_originales.length : itemsCount;
-      const rubrosBadges = (sol.rubros || []).map(r => `
-        <span style="font-size:0.7rem; font-weight:700; background:#F1F5F9; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">
-          ${r}
-        </span>
-      `).join(' ');
+    const canDrag = !state.groupBy;
 
-      const fechaFmt = new Date(sol.created_at).toLocaleDateString('es-AR', {
-        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
+    groups.forEach(group => {
+      if (group.label) {
+        const gTr = document.createElement('tr');
+        gTr.className = 'group-header-row';
+        gTr.innerHTML = `
+          <td colspan="9">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span>${group.label}</span>
+              <span style="background:#FFFFFF; border:1px solid #CBD5E1; color:#0E4D5D; font-size:0.74rem; padding:2px 10px; border-radius:12px;">
+                ${group.items.length} pedido${group.items.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(gTr);
+      }
 
-      const proc = (sol.proceso || 'CLARO').toUpperCase();
-      const procesoBadge = proc === 'TECO'
-        ? '<span class="badge-status" style="background:#DBEAFE; color:#1D4ED8; border:1px solid #93C5FD; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔵 TECO</span>'
-        : '<span class="badge-status" style="background:#FFE4E6; color:#BE123C; border:1px solid #FDA4AF; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔴 CLARO</span>';
-
-      const esStockSite = sol.sitio_id === 'sitio_stock_deposito' || (sol.sitio_name || '').toLowerCase().includes('stock dep');
-      const sitioDotColor = esStockSite ? '#0D9488' : '#00A8B5';
-      const stockIngresadoTag = esStockSite && sol.ingresado_a_stock
-        ? '<div style="font-size:0.68rem; color:#0F766E; font-weight:800; margin-top:2px;">✅ Ingresado a Stock</div>'
-        : '';
-
-      const depNote = sol.deposito_revisado && !esStockSite && sol.revision_deposito
-        ? `<div style="font-size:0.68rem; color:#0F766E; font-weight:700;">🏭 Depurado (${origCount} → ${itemsCount} a comprar)</div>`
-        : '';
-
-      const actionBtnText = sol.estado === 'revision_deposito'
-        ? '🏭 Revisar Stock ➜'
-        : 'Ver y Gestionar ➜';
-      const actionBtnStyle = sol.estado === 'revision_deposito'
-        ? 'padding:6px 12px; font-size:0.8rem; background:#4F46E5;'
-        : 'padding:6px 12px; font-size:0.8rem;';
-
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span class="badge-codigo">${sol.codigo}</span>
-            ${procesoBadge}
-          </div>
-        </td>
-        <td>
-          <span class="badge-sitio" style="${esStockSite ? 'background:#CCFBF1; color:#0F766E; font-weight:800;' : ''}">
-            <span class="badge-sitio-dot" style="background:${sitioDotColor};"></span>
-            ${sol.sitio_name}
+      group.items.forEach(sol => {
+        const badgeClase = getBadgeClassForEstado(sol.estado);
+        const itemsCount = sol.items ? sol.items.length : 0;
+        const origCount = sol.items_originales ? sol.items_originales.length : itemsCount;
+        const rubrosBadges = (sol.rubros || []).map(r => `
+          <span style="font-size:0.7rem; font-weight:700; background:#F1F5F9; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">
+            ${r}
           </span>
-          ${stockIngresadoTag}
-        </td>
-        <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${rubrosBadges || '-'}</div></td>
-        <td>
-          <b style="color:var(--celltrex-navy);">${itemsCount}</b> materiales
-          ${depNote}
-        </td>
-        <td style="font-size:0.82rem;">${sol.created_by?.name || 'Solicitante'}</td>
-        <td><span class="badge-status ${badgeClase}">${sol.estado_label || sol.estado}</span></td>
-        <td style="font-size:0.78rem; color:var(--celltrex-text-muted);">${fechaFmt}</td>
-        <td style="text-align:right;">
-          <button class="btn-celltrex-primary btn-ver-detalle" data-id="${sol.id}" style="${actionBtnStyle}">
-            ${actionBtnText}
-          </button>
-        </td>
-      `;
+        `).join(' ');
 
-      tr.querySelector('.btn-ver-detalle').addEventListener('click', () => abrirDetalleSolicitud(sol.id));
-      tbody.appendChild(tr);
+        const fechaFmt = new Date(sol.created_at).toLocaleDateString('es-AR', {
+          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+
+        const proc = (sol.proceso || 'CLARO').toUpperCase();
+        const procesoBadge = proc === 'TECO'
+          ? '<span class="badge-status" style="background:#DBEAFE; color:#1D4ED8; border:1px solid #93C5FD; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔵 TECO</span>'
+          : '<span class="badge-status" style="background:#FFE4E6; color:#BE123C; border:1px solid #FDA4AF; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:10px;">🔴 CLARO</span>';
+
+        const esStockSite = sol.sitio_id === 'sitio_stock_deposito' || (sol.sitio_name || '').toLowerCase().includes('stock dep');
+        const sitioDotColor = esStockSite ? '#0D9488' : '#00A8B5';
+        const stockIngresadoTag = esStockSite && sol.ingresado_a_stock
+          ? '<div style="font-size:0.68rem; color:#0F766E; font-weight:800; margin-top:2px;">✅ Ingresado a Stock</div>'
+          : '';
+
+        const depNote = sol.deposito_revisado && !esStockSite && sol.revision_deposito
+          ? `<div style="font-size:0.68rem; color:#0F766E; font-weight:700;">🏭 Depurado (${origCount} → ${itemsCount} a comprar)</div>`
+          : '';
+
+        const actionBtnText = sol.estado === 'revision_deposito'
+          ? '🏭 Revisar Stock ➜'
+          : 'Ver y Gestionar ➜';
+        const actionBtnStyle = sol.estado === 'revision_deposito'
+          ? 'padding:6px 12px; font-size:0.8rem; background:#4F46E5;'
+          : 'padding:6px 12px; font-size:0.8rem;';
+
+        const hasOrigFile = Boolean(sol.archivo_original && sol.archivo_original.filename);
+        const origFileBtn = hasOrigFile
+          ? `<a href="/api/compras/solicitudes/${sol.id}/archivo-original" class="btn-celltrex-primary" style="background:#F8FAFC; color:var(--celltrex-navy); border:1px solid #CBD5E1; padding:6px 9px; font-size:0.78rem; text-decoration:none;" title="Descargar archivo original: ${sol.archivo_original.originalname || 'Archivo'}">📥</a>`
+          : '';
+
+        const orderControlsHtml = canDrag
+          ? `<div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+               <span class="drag-handle" title="Arrastrar para cambiar el orden manualmente">⋮⋮</span>
+               <div style="display:flex; gap:2px;">
+                 <button type="button" class="btn-order-mini btn-move-up" data-id="${sol.id}" title="Subir">↑</button>
+                 <button type="button" class="btn-order-mini btn-move-down" data-id="${sol.id}" title="Bajar">↓</button>
+               </div>
+             </div>`
+          : `<span style="color:#CBD5E1; font-size:0.75rem;">•</span>`;
+
+        const tr = document.createElement('tr');
+        tr.dataset.solId = sol.id;
+        if (canDrag) tr.draggable = true;
+
+        tr.innerHTML = `
+          <td style="text-align:center; padding:8px 6px;">${orderControlsHtml}</td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="badge-codigo">${sol.codigo}</span>
+              ${procesoBadge}
+            </div>
+          </td>
+          <td>
+            <span class="badge-sitio" style="${esStockSite ? 'background:#CCFBF1; color:#0F766E; font-weight:800;' : ''}">
+              <span class="badge-sitio-dot" style="background:${sitioDotColor};"></span>
+              ${sol.sitio_name}
+            </span>
+            ${stockIngresadoTag}
+          </td>
+          <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${rubrosBadges || '-'}</div></td>
+          <td>
+            <b style="color:var(--celltrex-navy);">${itemsCount}</b> materiales
+            ${depNote}
+          </td>
+          <td style="font-size:0.82rem;">${sol.created_by?.name || 'Solicitante'}</td>
+          <td><span class="badge-status ${badgeClase}">${sol.estado_label || sol.estado}</span></td>
+          <td style="font-size:0.78rem; color:var(--celltrex-text-muted);">${fechaFmt}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <div style="display:inline-flex; align-items:center; gap:6px;">
+              ${origFileBtn}
+              <button class="btn-celltrex-primary btn-ver-detalle" data-id="${sol.id}" style="${actionBtnStyle}">
+                ${actionBtnText}
+              </button>
+              <button type="button" class="btn-delete-sol" data-id="${sol.id}" data-codigo="${sol.codigo}" title="Eliminar pedido mal cargado">
+                🗑️
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector('.btn-ver-detalle').addEventListener('click', () => abrirDetalleSolicitud(sol.id));
+        tr.querySelector('.btn-delete-sol').addEventListener('click', () => eliminarSolicitudUI(sol.id, sol.codigo));
+        tr.querySelector('.btn-move-up')?.addEventListener('click', () => moverSolicitudManual(sol.id, -1));
+        tr.querySelector('.btn-move-down')?.addEventListener('click', () => moverSolicitudManual(sol.id, +1));
+
+        // Drag & Drop manual de filas
+        if (canDrag) {
+          tr.addEventListener('dragstart', (e) => {
+            draggedSolId = sol.id;
+            tr.classList.add('sol-row-dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', sol.id);
+          });
+          tr.addEventListener('dragend', () => {
+            tr.classList.remove('sol-row-dragging');
+            tbody.querySelectorAll('.sol-row-dragover').forEach(r => r.classList.remove('sol-row-dragover'));
+            draggedSolId = null;
+          });
+          tr.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (draggedSolId && draggedSolId !== sol.id) {
+              tr.classList.add('sol-row-dragover');
+            }
+          });
+          tr.addEventListener('dragleave', () => {
+            tr.classList.remove('sol-row-dragover');
+          });
+          tr.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            tr.classList.remove('sol-row-dragover');
+            const fromId = draggedSolId || e.dataTransfer.getData('text/plain');
+            if (!fromId || fromId === sol.id) return;
+
+            const currentOrdered = getSortedSolicitudes().map(s => s.id);
+            const fromIdx = currentOrdered.indexOf(fromId);
+            const toIdx = currentOrdered.indexOf(sol.id);
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            currentOrdered.splice(fromIdx, 1);
+            currentOrdered.splice(toIdx, 0, fromId);
+            await persistirOrdenManual(currentOrdered);
+          });
+        }
+
+        tbody.appendChild(tr);
+      });
     });
   }
 
@@ -1789,17 +2175,29 @@
         }
       }
 
-      // Archivo original
+      // Archivo original (descargable en su versión original para Compras y Depósito desde cualquier pestaña)
       const boxArch = document.getElementById('detBoxArchivoOriginal');
-      if (sol.archivo_original && sol.archivo_original.url) {
-        const extLabel = (sol.archivo_original.originalname || '').toLowerCase().endsWith('.pdf') ? 'PDF' : 'Excel';
-        boxArch.innerHTML = `
-          <a href="${sol.archivo_original.url}" target="_blank" class="btn-celltrex-primary" style="padding:6px 12px; font-size:0.78rem; text-decoration:none;">
-            📥 Descargar ${extLabel} Original
+      const headerArch = document.getElementById('detHeaderArchivoOriginal');
+      const hasOrig = Boolean(sol.archivo_original && (sol.archivo_original.filename || sol.archivo_original.url));
+      if (hasOrig) {
+        const origName = sol.archivo_original.originalname || 'Archivo_Original';
+        const isPdf = origName.toLowerCase().endsWith('.pdf');
+        const extLabel = isPdf ? 'PDF' : 'Excel';
+        const iconExt = isPdf ? '📄' : '📊';
+        const downloadUrl = sol.archivo_original.filename
+          ? `/api/compras/solicitudes/${sol.id}/archivo-original`
+          : sol.archivo_original.url;
+
+        const btnHtml = `
+          <a href="${downloadUrl}" download="${origName.replace(/"/g, '')}" class="btn-celltrex-primary" style="padding:7px 13px; font-size:0.78rem; text-decoration:none; background:#0E4D5D; color:#FFFFFF; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;" title="Descargar archivo original subido por el solicitante: ${origName}">
+            ${iconExt} Descargar ${extLabel} Original
           </a>
         `;
+        if (boxArch) boxArch.innerHTML = btnHtml;
+        if (headerArch) headerArch.innerHTML = btnHtml;
       } else {
-        boxArch.innerHTML = '';
+        if (boxArch) boxArch.innerHTML = '';
+        if (headerArch) headerArch.innerHTML = '';
       }
 
       // Notificación Flotante Superior de Modificaciones del Solicitante (Ubicada arriba de las pestañas)
@@ -2040,12 +2438,19 @@
 
       container.innerHTML = `
         <div style="background:#ECFDF5; border:1px solid #6EE7B7; border-radius:10px; padding:14px 18px; margin-bottom:16px;">
-          <div style="font-weight:800; color:#065F46; font-size:0.95rem;">
-            ✅ Control de Stock en Depósito Completado
-          </div>
-          <div style="font-size:0.82rem; color:#047857; margin-top:4px;">
-            Revisado por <b>${rd.usuario_nombre || 'Encargado de Depósito'}</b> el ${rd.fecha ? new Date(rd.fecha).toLocaleString('es-AR') : '-'}.
-            ${rd.observaciones ? `<br/><b>Observaciones:</b> "${rd.observaciones}"` : ''}
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+            <div>
+              <div style="font-weight:800; color:#065F46; font-size:0.95rem;">
+                ✅ Control de Stock en Depósito Completado
+              </div>
+              <div style="font-size:0.82rem; color:#047857; margin-top:4px;">
+                Revisado por <b>${rd.usuario_nombre || 'Encargado de Depósito'}</b> el ${rd.fecha ? new Date(rd.fecha).toLocaleString('es-AR') : '-'}.
+                ${rd.observaciones ? `<br/><b>Observaciones:</b> "${rd.observaciones}"` : ''}
+              </div>
+            </div>
+            <button type="button" id="btnDescargarExcelControlDepDone" class="btn-celltrex-accent" style="background:#0F766E; padding:8px 14px; font-size:0.8rem; white-space:nowrap;">
+              📊 Descargar Excel Control Preparación Depósito
+            </button>
           </div>
           <div style="display:flex; gap:14px; margin-top:10px; flex-wrap:wrap; font-size:0.8rem; font-weight:700;">
             <span style="background:#FFFFFF; padding:4px 10px; border-radius:8px; color:#0F172A;">Pedidos originalmente: ${rd.total_items_originales || originales.length}</span>
@@ -2071,6 +2476,9 @@
           </table>
         </div>
       `;
+      container.querySelector('#btnDescargarExcelControlDepDone')?.addEventListener('click', () => {
+        descargarExcelControlDeposito(sol);
+      });
       return;
     }
 
@@ -2165,9 +2573,9 @@
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <span style="font-size:0.78rem; color:var(--celltrex-text-muted);">
-            * Al confirmar, los ítems vinculados se descontarán automáticamente del Stock Depósito y la solicitud depurada pasará a Compras.
-          </span>
+          <button type="button" id="btnDescargarExcelControlDepLive" class="btn-celltrex-primary" style="background:#FFFFFF; color:#0F766E; border:1.5px solid #0F766E; padding:9px 14px; font-size:0.82rem;">
+            📊 Descargar Excel Control Preparación Depósito
+          </button>
           <button type="button" id="btnConfirmarRevisionDeposito" class="btn-celltrex-accent" style="padding:11px 22px; font-size:0.9rem;">
             🚀 Confirmar Descuento de Stock y Generar Solicitud a Compras
           </button>
@@ -2331,11 +2739,117 @@
       abrirModalStockDeposito();
     });
 
+    container.querySelector('#btnDescargarExcelControlDepLive')?.addEventListener('click', () => {
+      const liveRows = originales.map((it, i) => {
+        const row = document.getElementById(`depRow_${i}`);
+        const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+        const chk = row?.querySelector('.dep-chk-item');
+        const inp = document.getElementById(`depCantInput_${i}`);
+        const sel = row?.querySelector('.dep-sel-stock');
+        const cantDep = (chk && chk.checked) ? Math.min(cantOrig, Math.max(0, parseFloat(inp?.value) || 0)) : 0;
+        const saldo = Math.max(0, +(cantOrig - cantDep).toFixed(3));
+        const stockTxt = sel && sel.value ? (sel.options[sel.selectedIndex]?.text || '') : '';
+        return {
+          ...it,
+          cantidad_original: cantOrig,
+          cantidad_deposito: cantDep,
+          cantidad_a_comprar: saldo,
+          stock_item_desc: stockTxt
+        };
+      });
+      const obsLive = document.getElementById('depObservacionesInput')?.value || '';
+      descargarExcelControlDeposito(sol, liveRows, obsLive);
+    });
+
     container.querySelector('#btnConfirmarRevisionDeposito')?.addEventListener('click', () => {
       confirmarRevisionDeposito(sol.id, originales.length);
     });
 
     actualizarResumenDepLive();
+  }
+
+  // Generar Excel descargable con los materiales depurados para control de preparación en Depósito
+  function descargarExcelControlDeposito(sol, overrideItems = null, overrideObs = null) {
+    if (typeof XLSX === 'undefined') {
+      alert('Cargando motor de Excel...');
+      return;
+    }
+
+    const baseItems = overrideItems || ((sol.items_originales && sol.items_originales.length > 0) ? sol.items_originales : (sol.items || []));
+    const obsDep = overrideObs !== null ? overrideObs : (sol.revision_deposito?.observaciones || '');
+    const fechaFmt = new Date().toLocaleString('es-AR');
+
+    const headerMeta = [
+      ['CELLTREX S.A. - PLANILLA DE CONTROL Y PREPARACIÓN DE DEPÓSITO'],
+      [`Solicitud: ${sol.codigo}`, `Proceso: ${(sol.proceso || 'CLARO').toUpperCase()}`, `Sitio Destino: ${sol.sitio_name || '-'}`],
+      [`Solicitante: ${sol.created_by?.name || '-'}`, `Fecha Emisión: ${fechaFmt}`, `Observaciones Depósito: ${obsDep || '-'}`],
+      []
+    ];
+
+    // Hoja 1: Solo materiales a preparar / entregar desde Depósito (cantDep > 0)
+    const soloPreparar = baseItems.filter(it => (parseFloat(it.cantidad_deposito) || 0) > 0);
+    const sheetPreparar = [
+      ...headerMeta,
+      ['#', 'Descripción del Material', 'Cant. a Preparar desde Depósito', 'Unidad', 'Pedido Original', 'Saldo a Compras', 'Cobertura', 'Stock Vinculado', 'Preparado (✓)']
+    ];
+    if (soloPreparar.length === 0) {
+      sheetPreparar.push(['-', 'No hay ítems marcados para entrega desde depósito en esta solicitud', 0, '-', 0, 0, 'Sin entrega depósito', '-', '']);
+    } else {
+      soloPreparar.forEach((it, idx) => {
+        const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+        const cantDep = parseFloat(it.cantidad_deposito) || 0;
+        const saldo = parseFloat(it.cantidad_a_comprar ?? Math.max(0, +(cantOrig - cantDep).toFixed(3))) || 0;
+        const cob = saldo === 0 ? '100% Depósito' : 'Parcial Depósito';
+        sheetPreparar.push([idx + 1, it.descripcion, cantDep, it.unidad || 'u', cantOrig, saldo, cob, it.stock_item_desc || '-', '☐']);
+      });
+    }
+
+    // Hoja 2: Detalle Completo de Depuración (todos los ítems)
+    const sheetCompleto = [
+      ...headerMeta,
+      ['#', 'Descripción del Material', 'Rubro', 'Pedido Original', 'Cant. Desde Depósito', 'Saldo a Comprar', 'Unidad', 'Estado Depuración', 'Preparado (✓)']
+    ];
+    baseItems.forEach((it, idx) => {
+      const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+      const cantDep = parseFloat(it.cantidad_deposito) || 0;
+      const saldo = parseFloat(it.cantidad_a_comprar ?? Math.max(0, +(cantOrig - cantDep).toFixed(3))) || 0;
+      const estadoTxt = saldo === 0 ? 'Cubierto 100% Depósito' : (cantDep > 0 ? 'Parcial (Depósito + Compras)' : '100% a Compras');
+      sheetCompleto.push([idx + 1, it.descripcion, it.rubro_confirmado || it.rubro_sugerido || 'General', cantOrig, cantDep, saldo, it.unidad || 'u', estadoTxt, cantDep > 0 ? '☐' : '-']);
+    });
+
+    // Hoja 3: Saldo Depurado a Compras (solo faltantes a comprar)
+    const soloCompras = baseItems.filter(it => {
+      const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+      const cantDep = parseFloat(it.cantidad_deposito) || 0;
+      const saldo = parseFloat(it.cantidad_a_comprar ?? Math.max(0, +(cantOrig - cantDep).toFixed(3))) || 0;
+      return saldo > 0;
+    });
+    const sheetCompras = [
+      ...headerMeta,
+      ['#', 'Descripción del Material', 'Rubro', 'Cantidad Depurada a Comprar', 'Unidad', 'Pedido Original', 'Cubierto Depósito']
+    ];
+    soloCompras.forEach((it, idx) => {
+      const cantOrig = parseFloat(it.cantidad_original ?? it.cantidad) || 0;
+      const cantDep = parseFloat(it.cantidad_deposito) || 0;
+      const saldo = parseFloat(it.cantidad_a_comprar ?? Math.max(0, +(cantOrig - cantDep).toFixed(3))) || 0;
+      sheetCompras.push([idx + 1, it.descripcion, it.rubro_confirmado || it.rubro_sugerido || 'General', saldo, it.unidad || 'u', cantOrig, cantDep]);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.aoa_to_sheet(sheetPreparar);
+    const ws2 = XLSX.utils.aoa_to_sheet(sheetCompleto);
+    const ws3 = XLSX.utils.aoa_to_sheet(sheetCompras);
+
+    ws1['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 14 }];
+    ws2['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 24 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 14 }];
+    ws3['!cols'] = [{ wch: 5 }, { wch: 45 }, { wch: 24 }, { wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 16 }];
+
+    XLSX.utils.book_append_sheet(wb, ws1, 'Preparar en Deposito');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Detalle Depuracion');
+    XLSX.utils.book_append_sheet(wb, ws3, 'Saldo a Compras');
+
+    const safeSitio = (sol.sitio_name || 'Sitio').replace(/[^a-zA-Z0-9]/g, '_').substring(0, 25);
+    XLSX.writeFile(wb, `Celltrex_Control_Deposito_${sol.codigo}_${safeSitio}.xlsx`);
   }
 
   async function confirmarRevisionDeposito(solicitudId, totalRows) {
@@ -2833,12 +3347,120 @@
     });
   }
 
-  // Tab 2: Renderizar Separador IA por Rubro
+  const RUBROS_DISPONIBLES = [
+    'Materiales Eléctricos',
+    'Bulonería y Fijaciones',
+    'Pinturería y Acabados',
+    'Metalurgia y Perfilería',
+    'Herramientas y EPP',
+    'Sanitarios y Plomería',
+    'Otros / Varios'
+  ];
+
+  function updateGuardarRubrosButton() {
+    const btn = document.getElementById('btnGuardarRubrosIA');
+    const countEl = document.getElementById('countCambiosRubrosIA');
+    const pendingCount = Object.keys(state.iaPendingRubros || {}).length;
+    if (countEl) countEl.textContent = pendingCount;
+    if (btn) {
+      btn.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+    }
+  }
+
+  // Guardar cambios manuales de categorías en backend y actualizar vistas/Excels
+  async function guardarRubrosIA(silent = false) {
+    if (!state.solicitudActiva) return false;
+    const entries = Object.entries(state.iaPendingRubros || {});
+    if (entries.length === 0) return true;
+
+    const btn = document.getElementById('btnGuardarRubrosIA');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Actualizando categorías...';
+    }
+
+    try {
+      const cambios = entries.map(([item_id, rubro]) => ({ item_id, rubro }));
+      const res = await fetch(`/api/compras/solicitudes/${state.solicitudActiva.id}/items-rubros`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cambios, user: state.currentUser })
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        state.solicitudActiva = json.data;
+        state.iaPendingRubros = {};
+        renderTabClasificacionIA(json.data);
+        renderTabHistorial(json.data);
+        // Actualizar también tabla de materiales (Tab 1) y listado principal
+        const tbodyItems = document.getElementById('detTableItemsBody');
+        if (tbodyItems && json.data.items) {
+          tbodyItems.innerHTML = '';
+          json.data.items.forEach((it, idx) => {
+            const origQty = it.cantidad_original;
+            const depQty = it.cantidad_deposito || 0;
+            const extraNote = (depQty > 0 && origQty)
+              ? `<div style="font-size:0.71rem; color:#0F766E; font-weight:700;">Pedido orig.: ${origQty} ${it.unidad} | En depósito: -${depQty} ${it.unidad}</div>`
+              : '';
+            tbodyItems.innerHTML += `
+              <tr>
+                <td style="padding:8px 12px; font-weight:700; color:var(--celltrex-text-muted);">${idx + 1}</td>
+                <td style="padding:8px 12px; font-weight:600; color:var(--celltrex-navy);">${it.descripcion}${extraNote}</td>
+                <td style="padding:8px 12px; font-weight:800; color:#0E4D5D;">${it.cantidad}</td>
+                <td style="padding:8px 12px; color:var(--celltrex-text-muted);">${it.unidad}</td>
+                <td style="padding:8px 12px;"><span style="font-size:0.75rem; font-weight:700; background:#E0F2FE; color:var(--celltrex-navy); padding:2px 8px; border-radius:10px;">${it.rubro_confirmado || it.rubro_sugerido || 'General'}</span></td>
+              </tr>
+            `;
+          });
+        }
+        await loadSolicitudes();
+        if (!silent) {
+          alert(`✅ Categorías actualizadas (${json.movidos || cambios.length} material/es reubicados).\nLos archivos Excel de cada categoría ya reflejan los cambios.`);
+        }
+        return true;
+      } else {
+        alert('Error al actualizar categorías: ' + (json.error || 'Desconocido'));
+        return false;
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión al actualizar categorías');
+      return false;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '💾 Actualizar Categorías (<span id="countCambiosRubrosIA">0</span>)';
+      }
+      updateGuardarRubrosButton();
+    }
+  }
+
+  // Tab 2: Renderizar Separador IA por Rubro (con reasignación manual entre categorías)
   function renderTabClasificacionIA(sol) {
     const container = document.getElementById('detGruposRubrosContainer');
     if (!container) return;
 
-    // Agrupar ítems
+    state.iaPendingRubros = {};
+    updateGuardarRubrosButton();
+
+    if (!sol.items || sol.items.length === 0) {
+      container.innerHTML = `
+        <div style="padding:28px; text-align:center; background:#F8FAFC; border:1px solid var(--celltrex-border); border-radius:10px; color:var(--celltrex-text-muted);">
+          No hay materiales pendientes de compra para separar por proveedor.
+        </div>
+      `;
+      return;
+    }
+
+    // Construir lista total de categorías disponibles (estándar + cualquier categoría existente)
+    const allRubrosSet = new Set(RUBROS_DISPONIBLES);
+    (sol.items || []).forEach(it => {
+      const r = it.rubro_confirmado || it.rubro_sugerido || 'Otros / Varios';
+      allRubrosSet.add(r);
+    });
+    const allRubros = Array.from(allRubrosSet);
+
+    // Agrupar ítems por rubro confirmado actual
     const grupos = {};
     (sol.items || []).forEach(it => {
       const rubro = it.rubro_confirmado || it.rubro_sugerido || 'Otros / Varios';
@@ -2854,17 +3476,27 @@
 
       let itemsRows = '';
       items.forEach((it, i) => {
+        const currentRubro = it.rubro_confirmado || it.rubro_sugerido || 'Otros / Varios';
+        const optionsHtml = allRubros.map(rOpt =>
+          `<option value="${rOpt.replace(/"/g, '&quot;')}" ${rOpt === currentRubro ? 'selected' : ''}>${rOpt}</option>`
+        ).join('');
+
         itemsRows += `
-          <tr style="font-size:0.82rem;">
+          <tr style="font-size:0.82rem;" data-item-id="${it.id}" data-orig-rubro="${currentRubro.replace(/"/g, '&quot;')}">
             <td style="padding:6px 10px; color:var(--celltrex-text-muted);">${i + 1}</td>
             <td style="padding:6px 10px; font-weight:600; color:var(--celltrex-navy);">${it.descripcion}</td>
-            <td style="padding:6px 10px; font-weight:700;">${it.cantidad} ${it.unidad}</td>
+            <td style="padding:6px 10px; font-weight:700; white-space:nowrap;">${it.cantidad} ${it.unidad}</td>
+            <td style="padding:6px 10px; width:220px;">
+              <select class="filter-select ia-item-rubro-sel" data-item-id="${it.id}" data-orig-rubro="${currentRubro.replace(/"/g, '&quot;')}" style="width:100%; padding:4px 8px; font-size:0.76rem; font-weight:600;">
+                ${optionsHtml}
+              </select>
+            </td>
           </tr>
         `;
       });
 
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #F1F5F9; padding-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #F1F5F9; padding-bottom:10px; flex-wrap:wrap; gap:8px;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:1.1rem;">📦</span>
             <span style="font-size:0.95rem; font-weight:800; color:var(--celltrex-navy);">${rubro}</span>
@@ -2872,17 +3504,18 @@
               ${items.length} materiales
             </span>
           </div>
-          <button class="btn-celltrex-accent btn-descargar-excel-rubro" style="padding:6px 12px; font-size:0.78rem;">
+          <button type="button" class="btn-celltrex-accent btn-descargar-excel-rubro" style="padding:6px 12px; font-size:0.78rem;">
             📊 Descargar Excel para Proveedor de ${rubro}
           </button>
         </div>
-        <div style="max-height:180px; overflow-y:auto;">
+        <div style="max-height:240px; overflow-y:auto;">
           <table class="compras-table" style="width:100%;">
             <thead>
               <tr style="font-size:0.75rem;">
-                <th style="padding:6px 10px;">#</th>
+                <th style="padding:6px 10px; width:36px;">#</th>
                 <th style="padding:6px 10px;">Descripción</th>
-                <th style="padding:6px 10px;">Cantidad</th>
+                <th style="padding:6px 10px; width:100px;">Cantidad</th>
+                <th style="padding:6px 10px; width:220px;">Mover a Categoría</th>
               </tr>
             </thead>
             <tbody>${itemsRows}</tbody>
@@ -2890,8 +3523,40 @@
         </div>
       `;
 
-      card.querySelector('.btn-descargar-excel-rubro').addEventListener('click', () => {
-        descargarExcelPorRubro(rubro, items, sol);
+      // Escuchar cambios de categoría por ítem
+      card.querySelectorAll('.ia-item-rubro-sel').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          const itemId = e.target.getAttribute('data-item-id');
+          const origRubro = e.target.getAttribute('data-orig-rubro');
+          const newRubro = e.target.value;
+          const row = e.target.closest('tr');
+          if (newRubro !== origRubro) {
+            state.iaPendingRubros[itemId] = newRubro;
+            row?.classList.add('ia-row-modified');
+          } else {
+            delete state.iaPendingRubros[itemId];
+            row?.classList.remove('ia-row-modified');
+          }
+          updateGuardarRubrosButton();
+        });
+      });
+
+      card.querySelector('.btn-descargar-excel-rubro').addEventListener('click', async () => {
+        // Si hay movimientos sin guardar, guardar automáticamente antes de generar el Excel para que salga actualizado
+        if (Object.keys(state.iaPendingRubros || {}).length > 0) {
+          const saved = await guardarRubrosIA(true);
+          if (!saved) return;
+          const refreshedItems = (state.solicitudActiva?.items || []).filter(
+            it => (it.rubro_confirmado || it.rubro_sugerido || 'Otros / Varios') === rubro
+          );
+          if (refreshedItems.length === 0) {
+            alert(`La categoría "${rubro}" quedó sin materiales tras actualizar. Descarga desde las categorías actualizadas.`);
+            return;
+          }
+          descargarExcelPorRubro(rubro, refreshedItems, state.solicitudActiva);
+          return;
+        }
+        descargarExcelPorRubro(rubro, items, state.solicitudActiva || sol);
       });
 
       container.appendChild(card);
@@ -2907,7 +3572,7 @@
 
     const dataExcel = [
       ['CELLTREX S.A. - SOLICITUD DE COTIZACIÓN'],
-      [`Solicitud: ${sol.codigo}`, `Sitio: ${sol.sitio_name}`, `Rubro: ${rubro}`],
+      [`Solicitud: ${sol.codigo}`, `Proceso: ${(sol.proceso || 'CLARO').toUpperCase()}`, `Sitio: ${sol.sitio_name}`, `Rubro: ${rubro}`],
       [`Fecha: ${new Date().toLocaleDateString('es-AR')}`],
       [],
       ['Ítem', 'Descripción del Material', 'Cantidad Solicitada', 'Unidad', 'Precio Unitario Cotizado', 'Precio Total']
@@ -2918,6 +3583,7 @@
     });
 
     const ws = XLSX.utils.aoa_to_sheet(dataExcel);
+    ws['!cols'] = [{ wch: 6 }, { wch: 48 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 18 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, rubro.substring(0, 31));
 
@@ -3381,14 +4047,38 @@
       loadSolicitudes();
     });
 
+    document.getElementById('comprasSortBy')?.addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      if (state.sortBy === 'manual') {
+        loadSolicitudes();
+      } else {
+        renderSolicitudesTable();
+      }
+    });
+
+    document.getElementById('comprasGroupBy')?.addEventListener('change', (e) => {
+      state.groupBy = e.target.value;
+      renderSolicitudesTable();
+    });
+
+    document.getElementById('btnExportarSolicitudesPDF')?.addEventListener('click', () => {
+      exportarSolicitudesPDF();
+    });
+
     document.getElementById('btnLimpiarFiltros')?.addEventListener('click', () => {
       state.filtroProceso = '';
       state.filtroEstado = '';
       state.filtroSitio = '';
       state.filtroRubro = '';
       state.busqueda = '';
+      state.sortBy = 'fecha_desc';
+      state.groupBy = '';
       const selProc = document.getElementById('comprasFiltroProceso');
       if (selProc) selProc.value = '';
+      const selSort = document.getElementById('comprasSortBy');
+      if (selSort) selSort.value = 'fecha_desc';
+      const selGrp = document.getElementById('comprasGroupBy');
+      if (selGrp) selGrp.value = '';
       document.getElementById('comprasSearchInput').value = '';
       document.getElementById('comprasFiltroEstado').value = '';
       document.getElementById('comprasFiltroSitio').value = '';
@@ -3514,6 +4204,11 @@
           activarTab(tab);
         }
       }
+    });
+
+    // Detalle: Guardar recategorización manual en Separador IA
+    document.getElementById('btnGuardarRubrosIA')?.addEventListener('click', () => {
+      guardarRubrosIA(false);
     });
 
     // Detalle: Botones de Acción de Estados

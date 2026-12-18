@@ -433,6 +433,14 @@ function getSolicitudes(filtros = {}) {
     );
   }
 
+  if (filtros.sort === 'manual') {
+    return list.sort((a, b) => {
+      const oa = typeof a.orden === 'number' ? a.orden : 999999;
+      const ob = typeof b.orden === 'number' ? b.orden : 999999;
+      if (oa !== ob) return oa - ob;
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+  }
   return list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
@@ -453,10 +461,117 @@ function saveSolicitud(solicitud) {
   return solicitud;
 }
 
+function deleteSolicitud(id) {
+  const list = readJSON(SOLICITUDES_FILE, []);
+  const target = list.find(s => s.id === id || s.codigo === id);
+  if (!target) throw new Error('Solicitud no encontrada');
+
+  const updated = list.filter(s => s.id !== target.id);
+  writeJSON(SOLICITUDES_FILE, updated);
+
+  // Limpiar notificaciones asociadas a la solicitud eliminada
+  try {
+    const notifs = readJSON(NOTIFICACIONES_FILE, []);
+    const filteredNotifs = notifs.filter(n => n.solicitud_id !== target.id);
+    writeJSON(NOTIFICACIONES_FILE, filteredNotifs);
+  } catch (e) {}
+
+  return target;
+}
+
+function reordenarSolicitudes(orderedIds = []) {
+  if (!Array.isArray(orderedIds)) throw new Error('Lista de orden inválida');
+  const list = readJSON(SOLICITUDES_FILE, []);
+  const orderMap = new Map();
+  orderedIds.forEach((id, idx) => orderMap.set(String(id), idx));
+
+  let nextIdx = orderedIds.length;
+  for (const sol of list) {
+    if (orderMap.has(String(sol.id))) {
+      sol.orden = orderMap.get(String(sol.id));
+    } else {
+      sol.orden = nextIdx++;
+    }
+  }
+
+  list.sort((a, b) => (a.orden ?? 999999) - (b.orden ?? 999999));
+  writeJSON(SOLICITUDES_FILE, list);
+  return list;
+}
+
+function actualizarRubrosItems(solicitudId, cambios = [], user = null) {
+  const sol = getSolicitudById(solicitudId);
+  if (!sol) throw new Error('Solicitud no encontrada');
+
+  const cambiosMap = new Map();
+  if (Array.isArray(cambios)) {
+    for (const c of cambios) {
+      if (c && c.item_id && c.rubro) {
+        cambiosMap.set(String(c.item_id), String(c.rubro).trim());
+      }
+    }
+  } else if (cambios && typeof cambios === 'object') {
+    for (const [itemId, rubro] of Object.entries(cambios)) {
+      if (rubro) cambiosMap.set(String(itemId), String(rubro).trim());
+    }
+  }
+
+  let movidos = 0;
+  const detallesMov = [];
+
+  for (const it of (sol.items || [])) {
+    const nuevoRubro = cambiosMap.get(String(it.id));
+    const rubroActual = it.rubro_confirmado || it.rubro_sugerido || 'Otros / Varios';
+    if (nuevoRubro && nuevoRubro !== rubroActual) {
+      it.rubro_confirmado = nuevoRubro;
+      movidos++;
+      detallesMov.push(`"${it.descripcion.substring(0, 35)}" (${rubroActual} → ${nuevoRubro})`);
+    }
+  }
+
+  for (const it of (sol.items_originales || [])) {
+    const nuevoRubro = cambiosMap.get(String(it.id));
+    if (nuevoRubro) {
+      it.rubro_confirmado = nuevoRubro;
+    }
+  }
+
+  // Actualizar lista resumen de rubros en la solicitud según los ítems vigentes
+  if (sol.items && sol.items.length > 0) {
+    const rubrosUnicos = Array.from(new Set(
+      sol.items.map(it => it.rubro_confirmado || it.rubro_sugerido).filter(Boolean)
+    ));
+    if (rubrosUnicos.length > 0) {
+      sol.rubros = rubrosUnicos;
+    }
+  }
+
+  sol.updated_at = new Date().toISOString();
+
+  if (movidos > 0) {
+    sol.historial_cambios.unshift({
+      id: 'hist_' + Date.now().toString(36),
+      fecha: new Date().toISOString(),
+      usuario_nombre: user?.name || 'Encargado de Compras',
+      usuario_rol: user?.role || 'compras',
+      accion: 'Recategorización Manual de Materiales',
+      detalle: `Se movieron ${movidos} material(es) de categoría: ${detallesMov.slice(0, 5).join(', ')}${detallesMov.length > 5 ? '...' : ''}.`
+    });
+  }
+
+  saveSolicitud(sol);
+  return { solicitud: sol, movidos };
+}
+
 function generarCodigoSolicitud() {
   const list = readJSON(SOLICITUDES_FILE, []);
   const year = new Date().getFullYear();
-  const nextNum = (list.length + 1).toString().padStart(3, '0');
+  let maxNum = 0;
+  for (const s of list) {
+    const m = String(s.codigo || '').match(/SOL-\d{4}-(\d+)/i);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+  }
+  const nextNum = (Math.max(maxNum, list.length) + 1).toString().padStart(3, '0');
   return `SOL-${year}-${nextNum}`;
 }
 
@@ -1410,6 +1525,9 @@ module.exports = {
   getSolicitudes,
   getSolicitudById,
   createSolicitud,
+  deleteSolicitud,
+  reordenarSolicitudes,
+  actualizarRubrosItems,
   cambiarEstadoSolicitud,
   addComentario,
   addPresupuestoProveedor,
